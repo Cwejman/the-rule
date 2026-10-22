@@ -6806,16 +6806,19 @@ function drawLaser(): void {
  * whole pixel. The quiet line is one path in one opaque ink, so nothing darkens where strokes meet; a tick on the way to
  * the focus takes its branch's ink and a tick into a file the hue of the reading entered, drawn over it. Lines kept by
  * each row's own styles met at three widths, two offsets and a translucent ink that darkened wherever two crossed.
+ *
+ * The drawing is kept from one laying of the tree to the next, its inked strokes known by the row they lead into, so a
+ * stroke the way reaches fills from the line into its row and one it leaves drains back, rather than changing at once.
  */
+let treeLines: { svg: SVGSVGElement; quiet: SVGPathElement; inked: Map<string, SVGPathElement> } | null = null;
+
 function drawTreeLines(tree: HTMLElement): void {
-  tree.querySelector(":scope > svg.lines")?.remove();
   const box = tree.getBoundingClientRect();
   const X = (v: number): number => Math.round(v - box.left) + 0.5;
   const Y = (v: number): number => Math.round(v - box.top) + 0.5;
   const ink = (el: Element, name: string): string => getComputedStyle(el).getPropertyValue(name).trim();
   const quiet: string[] = [];
-  const inked: string[] = [];
-  const stroke = (d: string, colour: string) => inked.push(`<path d="${d}" style="stroke:${colour}"/>`);
+  const inked = new Map<string, { d: string; colour: string; length: number }>();
   const markOf = (row: Element): DOMRect => (row.firstElementChild as HTMLElement).getBoundingClientRect();
   // a row whose mark's room is empty, with no fold mark and no icon, is met where it begins to show: at its number, or
   // its name where it has none; one holding a level beneath is a joint, its line down leaving the tick into it from the
@@ -6842,9 +6845,9 @@ function drawTreeLines(tree: HTMLElement): void {
       const shown = r.children[1] as HTMLElement | undefined;
       const to = empty(r) && shown ? X(shown.getBoundingClientRect().left) - 4 : X(sm.left) - 1;
       const d = `M${x} ${y}H${to}`;
-      if (sub.classList.contains("on")) stroke(d, ink(sub, "--on"));
-      else if (sub.classList.contains("door")) stroke(d, ink(sub, "--door"));
-      else quiet.push(d);
+      quiet.push(d);
+      const colour = sub.classList.contains("on") ? ink(sub, "--on") : sub.classList.contains("door") ? ink(sub, "--door") : "";
+      if (colour) inked.set(`tick ${r.dataset.a}`, { d, colour, length: Math.abs(to - x) });
       last = y;
     }
     quiet.push(`M${x} ${from}V${last}`);
@@ -6852,12 +6855,48 @@ function drawTreeLines(tree: HTMLElement): void {
     const flow = kids.querySelector<HTMLElement>(":scope > .flow");
     if (flow) {
       const k = kids.getBoundingClientRect();
-      stroke(`M${x} ${from}V${Y(k.top)}`, ink(node, "--on"));
+      inked.set(`down ${row.dataset.a}`, { d: `M${x} ${from}V${Y(k.top)}`, colour: ink(node, "--on"), length: Math.abs(Y(k.top) - from) });
       flow.style.left = `${x - 0.5 - Math.round(k.left - box.left)}px`;
     }
   }
-  const svg = `<svg class="lines" width="${tree.scrollWidth}" height="${tree.scrollHeight}" aria-hidden="true"><path class="quiet" d="${quiet.join("")}"/>${inked.join("")}</svg>`;
-  tree.insertAdjacentHTML("afterbegin", svg);
+  // the drawing is set back into the tree as it last stood and its style read, so what changes now is a change from that
+  const NS = "http://www.w3.org/2000/svg";
+  if (!treeLines) {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "lines");
+    svg.setAttribute("aria-hidden", "true");
+    const q = document.createElementNS(NS, "path");
+    q.setAttribute("class", "quiet");
+    svg.append(q);
+    treeLines = { svg, quiet: q, inked: new Map() };
+  }
+  const { svg, inked: kept } = treeLines;
+  // moved only where it is not already in place, since moving it cancels a stroke filling, and read at once where it
+  // was moved, so it holds a style to change from; a tree is often laid twice in one moment
+  if (tree.firstChild !== svg) tree.prepend(svg), svg.getBoundingClientRect();
+  svg.setAttribute("width", `${tree.scrollWidth}`);
+  svg.setAttribute("height", `${tree.scrollHeight}`);
+  treeLines.quiet.setAttribute("d", quiet.join(""));
+  const fresh: SVGPathElement[] = [];
+  for (const [key, line] of inked) {
+    let path = kept.get(key);
+    if (!path) {
+      path = document.createElementNS(NS, "path");
+      path.setAttribute("class", "ink");
+      path.style.strokeDashoffset = `${line.length}`;
+      svg.append(path);
+      kept.set(key, path);
+      fresh.push(path);
+    }
+    path.setAttribute("d", line.d);
+    path.style.strokeDasharray = `${line.length} ${line.length}`;
+    path.style.stroke = line.colour;
+    if (!fresh.includes(path) && path.style.strokeDashoffset !== "0") fresh.push(path);
+  }
+  // what the way has left drains back into the line it leaves from
+  for (const [key, path] of kept) if (!inked.has(key)) path.style.strokeDashoffset = `${path.getTotalLength()}`;
+  svg.getBoundingClientRect();
+  for (const path of fresh) path.style.strokeDashoffset = "0";
 }
 
 /** The band of the wing, as fractions of its height, the reader's place in the tree is kept within. */
@@ -9526,6 +9565,9 @@ svg.fig.marks .more { fill: var(--faint); font-family: var(--sans); font-size: 1
 /* the lines, drawn over the tree from its rows as laid: one width, whole pixels, and one opaque quiet ink */
 .tree > svg.lines { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
 .tree > svg.lines path { fill: none; stroke-width: 1; stroke-linecap: square; }
+/* an inked stroke fills from the line into its row as the way reaches it, and drains back as the way leaves it */
+.tree > svg.lines path.ink { transition: stroke-dashoffset .26s ease-out, stroke .26s; }
+@media (prefers-reduced-motion: reduce) { .tree > svg.lines path.ink { transition: none; } }
 .tree > svg.lines path.quiet { stroke: var(--line); }
 /* the tick into a row says what reaching it crosses: the branch's ink on the way to the focus, and the hue of the
    reading entered, a step stronger, at a file's boundary */
@@ -9550,7 +9592,9 @@ svg.fig.marks .more { fill: var(--faint); font-family: var(--sans); font-size: 1
 .tree .row:is(.open, .on) .name { color: var(--on); }
 /* a file's name stands bold in its branch's own ink, which says it opens onto a reading of its own without a line under it */
 .tree .row.card:not(.step) .name { color: var(--on); }
-.tree .row.here .name, .tree .row.lit .name { color: var(--on); font-weight: calc(600 - var(--thin)); }
+/* the row in focus and the one pointed at gain weight by a stroke round their letters rather than a bolder face, whose wider
+   letters made the tree measure itself again and moved everything beside it */
+.tree .row.here .name, .tree .row.lit .name { color: var(--on); -webkit-text-stroke: .4px currentColor; }
 .pointing .tree .row.here:not(.lit) .name { color: var(--ink); font-weight: calc(500 - var(--thin)); }
 /* what a row hides, at about half the length a box gives it, as text on the canvas draws it */
 /* where a row is short of room its figure gives way first, then its status, and its name last */
