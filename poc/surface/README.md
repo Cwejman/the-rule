@@ -66,7 +66,7 @@ How the page is laid is the reader's by hand: a row of columns, each a stack of 
 
 [The page laid by hand](layout.md)
 
-Handed to a reader who will not lay it, the page stands fixed until arranging is turned on in the settings, and it is written out as a folder that opens from disk.
+Since 2026-12-02 that laying is opted into. Handed to a reader who will not lay it, the page stands fixed until arranging is turned on in the settings, and it is written out as a folder that opens from disk.
 
 [The page handed over](handed.md)
 

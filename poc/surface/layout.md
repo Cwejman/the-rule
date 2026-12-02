@@ -12,6 +12,8 @@ The page is a row of columns, each a stack of programs, and the reader lays it b
 
 It is built, wide, as laid here but for what the author found on first using it, 2026-10-03: [the frame every program shares](#21-three-ways-to-take-height), [the head shown on pointing](#4--heads), [moving live and only between](#5--dragging) and [a press that opens or closes](#7--the-dock), built the same day, and [what it supersedes](#11-what-it-supersedes) stands beneath its reason; [what is not built](#9--built-so-far) is the meeting of the two worlds, which waits on the history's own next steps.
 
+Since 2026-12-02 all of this holds only once a reader turns arranging on in the settings; until then the page stands fixed, as [the page handed over](handed.md) says, and git's history is offered only laid by hand.
+
 *Preferred, the author's, 2026-10-01, in discussion with the session, and built the same day. What the session proposed says so where it stands, and whether the author let it stand or has not answered it; where the build departs from what was laid, the section says so.*
 
 ## 1. ![A lightbulb](../.img/why.icon.svg) Why by hand
