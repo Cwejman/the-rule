@@ -3355,8 +3355,25 @@ const FIXED_PRESSED = new Set(["settings", "keys"]);
 const pressable = (k: string): boolean => offered(k) && (byHand() || FIXED_PRESSED.has(k));
 /** What a fixed page has pressed open beside its row, in the order pressed; it is not kept across a reload. */
 let fixedOpen: string[] = [];
-/** The fixed row: the default layout, with what is pressed open each a column at its right end. */
-const fixedLayout = (open: string[] = fixedOpen): Column[] => [...structuredClone(DEFAULTS.layout), ...open.map((k) => ({ items: [{ k }] }))];
+/**
+ * The fixed row: the default layout, with what is pressed open each a column at its right end. Where the page is too
+ * narrow for what was pressed open, the row's own figures give way for it from its right end, never the prose, since a
+ * press that opened nothing would leave a reader at that width no way to the settings.
+ */
+function fixedLayout(open: string[] = fixedOpen): Column[] {
+  const row = structuredClone(DEFAULTS.layout);
+  const L = () => [...row, ...open.map((k) => ({ items: [{ k }] }))];
+  const pressedGone = () => {
+    const gone = layRow(L()).gone;
+    return open.some((_, j) => gone.has(row.length + j));
+  };
+  while (open.length && pressedGone()) {
+    const last = row.map((c, i) => (c.items.some((it) => it.k === "prose") ? -1 : i)).filter((i) => i >= 0).pop();
+    if (last === undefined) break;
+    row.splice(last, 1);
+  }
+  return L();
+}
 /** The row as it stands: the reader's own laid by hand, kept untouched while the page stands fixed. */
 const layoutNow = (): Column[] => (byHand() ? settings.layout : fixedLayout());
 
@@ -3458,7 +3475,9 @@ function proseIn(W: number, w: "body" | "history"): { measure: number; gutter: n
 }
 
 /** The room the dock takes at the left edge, where it stands there. */
-const dockRoom = (): number => (settings.dock === "left" ? DOCK_LEFT : 0);
+/** Where the dock stands: where the reader put it by hand, and on a fixed page always at the foot, since its side is laid by hand. */
+const dockSide = (): Settings["dock"] => (byHand() ? settings.dock : "foot");
+const dockRoom = (): number => (dockSide() === "left" ? DOCK_LEFT : 0);
 
 /** The row as laid at this width: where each column stands and how wide, the spaces between, and the columns given way. */
 type Laid = { cols: { c: number; x: number; w: number }[]; spaces: { x: number; w: number; left: number | null; right: number | null }[]; gone: Set<number> };
@@ -3674,7 +3693,11 @@ function pressFixed(k: string): void {
 }
 
 /** Whether a program that does not stand has room to come in: beside what stands by hand, or at the fixed row's end. */
-const roomFor = (k: string): boolean => (byHand() ? added(k) !== null : !layRow(fixedLayout([...fixedOpen, k])).gone.size);
+const roomFor = (k: string): boolean => {
+  if (byHand()) return added(k) !== null;
+  const L = fixedLayout([...fixedOpen, k]);
+  return !layRow(L).gone.has(L.length - 1);
+};
 
 /** What the dock says of a program: what it is, and what a press and a drag would do with it. */
 function dockTip(k: string): string {
@@ -3881,7 +3904,7 @@ function drawOverview(): void {
   const Wp = ui.areas.clientWidth;
   const Hp = ui.areas.clientHeight;
   const gap = 32;
-  const room = { w: Wp - dockRoom() - 2 * 56, h: Hp - (settings.dock === "foot" ? FOOT + DOCK_FOOT : 0) - 2 * 56 - rows * 28 };
+  const room = { w: Wp - dockRoom() - 2 * 56, h: Hp - (dockSide() === "foot" ? FOOT + DOCK_FOOT : 0) - 2 * 56 - rows * 28 };
   const cw = Math.floor(Math.max(80, Math.min(360, (room.w - (n - 1) * gap) / n, ((room.h - (rows - 1) * gap) / rows) * (Wp / Hp))));
   const ch = Math.round((cw * Hp) / Wp);
   const many = slots.filter(Boolean).length > 1;
@@ -5847,7 +5870,7 @@ const DOCK_FOOT = 14;
  * prose, and standing over the reading is the whole of what it is for, so the fade is what keeps it readable and the
  * prose keeps the room it would otherwise have lost.
  */
-const footRoom = (): number => (narrow() || settings.dock === "left" ? settings.gap : FOOT);
+const footRoom = (): number => (narrow() || dockSide() === "left" ? settings.gap : FOOT);
 /** Where the prose's fade lies at each edge of the lane: clear from the edge to here, then fading in over the fade setting. */
 const RIM = { top: 3, foot: 6 };
 
@@ -5864,7 +5887,7 @@ const RIM = { top: 3, foot: 6 };
 function boxFrame(h: number): { top: number; height: number } {
   const t = Math.round(settings.gap / 2);
   const top = WAY.top + WAY.height + WAY.below + HEADROOM;
-  return { top, height: Math.max(0, h - top - (settings.dock === "left" ? t : DOCK_FOOT + 24 + 10)) };
+  return { top, height: Math.max(0, h - top - (dockSide() === "left" ? t : DOCK_FOOT + 24 + 10)) };
 }
 
 /**
@@ -5874,7 +5897,7 @@ function boxFrame(h: number): { top: number; height: number } {
  * Its content is padded by the same, so the reading at rest stands in the box as before.
  */
 const under = (): { top: number; foot: number } =>
-  narrow() ? { top: 0, foot: 0 } : { top: HEADROOM + 6 + 8, foot: settings.dock === "left" ? 0 : 10 + 12 };
+  narrow() ? { top: 0, foot: 0 } : { top: HEADROOM + 6 + 8, foot: dockSide() === "left" ? 0 : 10 + 12 };
 
 /**
  * The way down's row wide: near the page's top edge, since nothing stands above it, with the heads just beneath, and
@@ -5891,7 +5914,7 @@ function band(h: number): { top: number; height: number } {
   const top = Math.max(s.gap, rimTop(h) + (h * s.fade) / 2 / 100);
   // the figures clear the dock wide; narrow, the rail stands at the edge and the foot at the middle, so they
   // never meet and the rail reaches as far down as the prose does
-  const foot = Math.max(narrow() || s.dock === "left" ? s.gap : s.gap + STRIP, footRoom() + (h * s.fade) / 2 / 100);
+  const foot = Math.max(narrow() || dockSide() === "left" ? s.gap : s.gap + STRIP, footRoom() + (h * s.fade) / 2 / 100);
   return { top: Math.round(top), height: Math.max(0, Math.round(h - top - foot)) };
 }
 
@@ -7218,7 +7241,7 @@ function drawChooser(): void {
   const n = slotsNow().filter(Boolean).length;
   const said = overview ? "the layouts — press, or escape, to go back to the page" : `the layouts — ${n} kept; press to see them all, or lay one by its digit`;
   const layouts = `<span class="group"><button class="pick${overview ? " on" : ""}" data-overview data-tip="${esc(said)}">${icon("layouts")}</button>${switchPress("dock", "side", { foot: "the dock stands at the foot", left: "the dock stands at the left" })}</span>`;
-  ui.strips.innerHTML = `<div class="strip dock ${settings.dock}">${groups}${byHand() ? layouts : ""}</div>`;
+  ui.strips.innerHTML = `<div class="strip dock ${dockSide()}">${groups}${byHand() ? layouts : ""}</div>`;
 }
 
 // ### 3.12.1 The card at the foot
@@ -8293,6 +8316,8 @@ const onClick = (e: MouseEvent): void => {
     }
     // the settings were pressed to make this change, so they stay open as the page turns fixed or laid by hand
     if (key === "arrange") {
+      // the row was measured as the other arrangement laid it, so it is measured again before it is asked of
+      laidNow = null;
       fixedOpen = byHand() ? [] : ["settings"];
       if (byHand() && !whereIs("settings")) settings.layout = added("settings") ?? settings.layout;
       if (!byHand()) (raiseOverview(false), (narrowWorld = "body"));

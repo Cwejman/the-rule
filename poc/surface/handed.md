@@ -26,7 +26,7 @@ The settings carry a switch for the page with two positions, fixed and laid by h
 
 - The row is the default row and does not move. No grip drags a program, no gap is pulled, and alt held does nothing.
 
-- The dock holds the settings and the keys alone. A press opens either as a column at the row's right end, where there is room, and closes it again; where there is none the icon shakes. Neither is kept across a reload.
+- The dock holds the settings and the keys alone, and stands at the foot. A press opens either as a column at the row's right end and closes it again. Where the page is too narrow for it, the tree and then the shape give way for it, never the prose, since otherwise a reader at a laptop's half width could never reach the settings, nor the switch back; the icon shakes only where even the prose leaves no room. Neither is kept across a reload.
 
 - Only M and K act among the letters, since every other letter would move the row, and the digits lay no layout. The canvas, the plate and the layouts are not offered.
 
@@ -36,9 +36,9 @@ The settings carry a switch for the page with two positions, fixed and laid by h
 
 - On a phone, which has no row, the foot no longer offers the canvas, and the lane stands alone.
 
-A reader's layout is kept while the page is fixed, so turning arranging back on returns the page as they left it.
+A reader's layout is kept while the page is fixed, so turning arranging back on returns the page as they left it, with the settings they pressed it from added beside it where there is room.
 
-*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings. What the dock keeps, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's.*
+*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings. What the dock keeps and where it stands, the row giving way for the settings, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's.*
 
 ## 3. ![An open door](.img/door.icon.svg) The export
 
