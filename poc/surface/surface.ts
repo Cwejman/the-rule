@@ -3369,13 +3369,17 @@ function fixedLayout(open: string[] = fixedOpen): Column[] {
   };
   while (open.length && pressedGone()) {
     const last = row.map((c, i) => (c.items.some((it) => it.k === "prose") ? -1 : i)).filter((i) => i >= 0).pop();
-    if (last === undefined) break;
-    row.splice(last, 1);
+    if (last !== undefined) row.splice(last, 1);
+    // with only the prose left, what else was pressed open gives way before the settings, which hold the way back
+    else if (open.length > 1) open = [...open.filter((k) => k === "settings"), ...open.filter((k) => k !== "settings")].slice(0, -1);
+    else break;
   }
   return L();
 }
+/** The fixed row as last laid, measured again wherever the row is: it asks the row's width of every lookup otherwise. */
+let fixedNow: Column[] | null = null;
 /** The row as it stands: the reader's own laid by hand, kept untouched while the page stands fixed. */
-const layoutNow = (): Column[] => (byHand() ? settings.layout : fixedLayout());
+const layoutNow = (): Column[] => (byHand() ? settings.layout : (fixedNow ??= fixedLayout()));
 
 /** Where a program stands: its column and its place in the stack, or null where it stands nowhere. */
 function whereIs(k: string, L: Column[] = layoutNow()): { c: number; i: number } | null {
@@ -3689,13 +3693,14 @@ function pressFixed(k: string): void {
     return;
   }
   fixedOpen = fixedOpen.includes(k) ? fixedOpen.filter((x) => x !== k) : [...fixedOpen, k];
+  fixedNow = null;
   drawAll();
 }
 
 /** Whether a program that does not stand has room to come in: beside what stands by hand, or at the fixed row's end. */
 const roomFor = (k: string): boolean => {
   if (byHand()) return added(k) !== null;
-  const L = fixedLayout([...fixedOpen, k]);
+  const L = fixedLayout([...fixedOpen.filter((x) => x !== k), k]);
   return !layRow(L).gone.has(L.length - 1);
 };
 
@@ -3825,6 +3830,7 @@ function cardPage(h: Held, el: HTMLElement): void {
   // the row the page laid is set aside, since a figure asks it of the row the card lays
   const kept = { plate: plateDrawnAt, laid: laidNow };
   laidNow = null;
+  fixedNow = null;
   try {
     withHeld(h, () => layCard(el));
   } finally {
@@ -5987,6 +5993,7 @@ function drawLayout(): void {
   root.setProperty("--headk", `${s.heads}`);
   onBody(tintGround);
   laidNow = null;
+  fixedNow = null;
   shapedAt = onBody(shapeWidth);
   if (!narrow()) return drawLaid();
   // where the lane stands alone it reads one world, so its one pane is laid in that world and the other's stand nowhere
@@ -8318,6 +8325,7 @@ const onClick = (e: MouseEvent): void => {
     if (key === "arrange") {
       // the row was measured as the other arrangement laid it, so it is measured again before it is asked of
       laidNow = null;
+      fixedNow = null;
       fixedOpen = byHand() ? [] : ["settings"];
       if (byHand() && !whereIs("settings")) settings.layout = added("settings") ?? settings.layout;
       if (!byHand()) (raiseOverview(false), (narrowWorld = "body"));

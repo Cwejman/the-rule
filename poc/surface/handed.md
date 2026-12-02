@@ -26,7 +26,7 @@ The settings carry a switch for the page with two positions, fixed and laid by h
 
 - The row is the default row and does not move. No grip drags a program, no gap is pulled, and alt held does nothing.
 
-- The dock holds the settings and the keys alone, and stands at the foot. A press opens either as a column at the row's right end and closes it again. Where the page is too narrow for it, the tree and then the shape give way for it, never the prose, since otherwise a reader at a laptop's half width could never reach the settings, nor the switch back; the icon shakes only where even the prose leaves no room. Neither is kept across a reload.
+- The dock holds the settings and the keys alone, and stands at the foot. A press opens either as a column at the row's right end and closes it again. Where the page is too narrow for it, the tree and then the shape give way for it, never the prose, and with only the prose left the keys give way before the settings, since otherwise a reader at a laptop's half width could never reach the settings, nor the switch back; the icon shakes only where even the prose leaves no room. Neither is kept across a reload.
 
 - Only M and K act among the letters, since every other letter would move the row, and the digits lay no layout. The canvas, the plate and the layouts are not offered.
 
