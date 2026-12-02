@@ -13,6 +13,8 @@
 //   bun surface.ts <path>                  serve live, http://localhost:4141
 //   bun surface.ts <path> --port 8080      serve on another port
 //   bun surface.ts <path> --build [out]    write the page, default ./surface.html
+//   bun surface.ts <path> --export <dir> [--by-hand]
+//                                          write a folder that opens from disk, offline and without git (1.5)
 //   bun surface.ts <path> --check          trace only, print the warnings
 //   bun surface.ts <path> --history        trace the history only, print it and its warnings
 //
@@ -27,7 +29,7 @@
 // coherent, declarative over imperative, data over logic, pure functions with
 // their side effects kept apart, flat data with one source of truth.
 
-import { readFileSync, existsSync, statSync, writeFileSync, watch, openSync, readSync, closeSync, mkdirSync, copyFileSync, renameSync, rmSync } from "node:fs";
+import { readFileSync, existsSync, statSync, writeFileSync, watch, openSync, readSync, closeSync, mkdirSync, copyFileSync, renameSync, rmSync, readdirSync } from "node:fs";
 import { resolve, dirname, relative, join, sep, basename } from "node:path";
 import { marked } from "marked";
 
@@ -41,9 +43,9 @@ const FACE_FLAG = 400;
 async function run(): Promise<void> {
   const args = process.argv.slice(2);
   const flag = (f: string) => args.indexOf(f);
-  const root = args.find((a, i) => !a.startsWith("--") && args[i - 1] !== "--port" && args[i - 1] !== "--build");
+  const root = args.find((a, i) => !a.startsWith("--") && !["--port", "--build", "--export"].includes(args[i - 1]));
   if (!root) {
-    console.error("usage: bun surface.ts <path> [--port N | --build [out.html] | --check | --history]");
+    console.error("usage: bun surface.ts <path> [--port N | --build [out.html] | --export <dir> [--by-hand] | --check | --history]");
     process.exit(2);
   }
   if (flag("--check") >= 0) {
@@ -76,6 +78,14 @@ async function run(): Promise<void> {
     h.warnings.forEach((w) => console.log("  " + w));
     return;
   }
+  if (flag("--export") >= 0) {
+    const dir = args[flag("--export") + 1];
+    if (!dir || dir.startsWith("--")) {
+      console.error("usage: bun surface.ts <path> --export <dir> [--by-hand]");
+      process.exit(2);
+    }
+    return exportTo(root, dir, flag("--by-hand") >= 0 ? "hand" : "fixed");
+  }
   if (flag("--build") >= 0) {
     const next = args[flag("--build") + 1];
     return build(root, next && !next.startsWith("--") && next !== root ? next : "surface.html");
@@ -103,10 +113,25 @@ async function clientScript(): Promise<string> {
   return js;
 }
 
-/** The page, with the body inside it when one is given. */
-function page(body: Body | null, script: string): string {
+/** The fonts the page is set in, asked of Google; an export fetches them once and writes them beside it (1.5). */
+const FONTS_CSS =
+  "https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&family=Source+Sans+3:ital,wght@0,300..700;1,300..700&family=Source+Code+Pro:ital,wght@0,300..700;1,300..700&display=swap";
+
+/**
+ * The page, with the body inside it when one is given. An export says where its fonts stand beside it, or that it has
+ * none and reads in the system's faces, and carries what it was written as for the script to read (3.15).
+ */
+function page(body: Body | null, script: string, as?: { fonts: string | null; page: Record<string, unknown> }): string {
   const title = body?.title || "The surface";
   const data = body ? `<script type="application/json" id="substrate">${JSON.stringify(body).replace(/</g, "\\u003c")}</script>\n` : "";
+  const said = as ? `<script type="application/json" id="page">${JSON.stringify(as.page).replace(/</g, "\\u003c")}</script>\n` : "";
+  const fonts = !as
+    ? `<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="${FONTS_CSS}" rel="stylesheet">`
+    : as.fonts
+      ? `<link href="${as.fonts}" rel="stylesheet">`
+      : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -114,13 +139,11 @@ function page(body: Body | null, script: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&family=Source+Sans+3:ital,wght@0,300..700;1,300..700&family=Source+Code+Pro:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+${fonts}
 <style>${CSS}</style>
 </head>
 <body>
-${data}<script>${script}</script>
+${data}${said}<script>${script}</script>
 </body>
 </html>
 `;
@@ -325,6 +348,108 @@ async function build(rootArg: string, out: string): Promise<void> {
     console.log(`${past.commits.length} commits → ${join(outDir, "history.json")}, what each changed → ${join(outDir, "commits")}, and ${stories.briefs.length - 1} stories and commits → ${join(outDir, "stories.json")}`);
   } catch (e) {
     console.warn(`  no history written: ${(e as Error).message}`);
+  }
+}
+
+// ## 1.5 Exported
+//
+// A folder that opens from disk: the page with the body inside it, every image
+// the body shows beside it at its path, and the fonts. Opened from disk a page
+// can fetch nothing beside it, so what the page would read after it loads is
+// left out: git's history and when each brief was last edited. A remote image
+// and the fonts are fetched once, as the folder is written, since the machine
+// it is opened on may have no way out. The folder says it is an export, so a
+// later export into it may clear it first, and nothing else ever is.
+
+const EXPORT_MARK = ".surface-export";
+
+async function exportTo(rootArg: string, dirArg: string, arrange: "fixed" | "hand"): Promise<void> {
+  const dir = resolve(dirArg);
+  if (existsSync(dir) && !statSync(dir).isDirectory()) throw new Error(`${dirArg} is a file, not a folder`);
+  const held = existsSync(dir) ? readdirSync(dir) : [];
+  if (held.length && !held.includes(EXPORT_MARK)) {
+    console.error(`${dirArg} holds files that are not an export; give an empty folder or a new one`);
+    process.exit(1);
+  }
+  const body = await trace(rootArg);
+  body.warnings.forEach((w) => console.warn("  " + w));
+  if (held.length) rmSync(dir, { recursive: true });
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, EXPORT_MARK), "written by the surface's --export; a later export into this folder clears it\n");
+  const rootDir = dirname(rootFileOf(rootArg));
+  const rel = (path: string) => path.split("/").map(encodeURIComponent).join("/");
+  // every image the body shows: a file in the body is copied to its own path, a remote one is fetched to a path of its
+  // own; a sketch is already inside the page, as markup
+  const images = body.briefs.flatMap((b) => [...b.body, ...(b.picture ? [b.picture] : [])]).filter((t) => t.type === "image" && !t.svg);
+  const files = new Set<string>();
+  const fetched = new Map<string, { path: string } | { why: string }>();
+  for (const t of images) {
+    if (t.asset) {
+      const to = join(dir, t.asset);
+      if (!files.has(to)) (mkdirSync(dirname(to), { recursive: true }), copyFileSync(join(rootDir, t.asset), to), files.add(to));
+      t.src = rel(t.asset);
+    } else if (t.src && /^https?:\/\//.test(t.src)) {
+      if (!fetched.has(t.src)) fetched.set(t.src, await fetchInto(t.src, dir, "remote"));
+      const got = fetched.get(t.src)!;
+      if ("path" in got) t.src = rel(got.path);
+    }
+  }
+  fetched.forEach((got, u) => "why" in got && console.warn(`  a remote image could not be fetched (${got.why}), and stays remote: ${u}`));
+  const fonts = await fontsInto(dir);
+  if (!fonts) console.warn("  the fonts could not be fetched, so the page reads in the system's faces");
+  writeFileSync(join(dir, "index.html"), page(body, await clientScript(), { fonts, page: { history: false, arrange } }));
+  const n = files.size + [...fetched.values()].filter((got) => "path" in got).length;
+  console.log(`${body.briefs.length} briefs from ${body.root} → ${join(dir, "index.html")}, ${n} image${n === 1 ? "" : "s"} beside it${fonts ? ", and the fonts" : ""}; it opens ${arrange === "hand" ? "laid by hand" : "fixed"}`);
+}
+
+/**
+ * Fetches a remote file into the folder under a name from its address, and gives its path there, or why it could not;
+ * a host that refuses once is asked once more, since one may turn away a request that follows close on another.
+ */
+async function fetchInto(url: string, dir: string, sub: string): Promise<{ path: string } | { why: string }> {
+  let why = "";
+  for (const wait of [0, 1500]) {
+    await Bun.sleep(wait);
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { "user-agent": "the-surface-export" } });
+      if (!r.ok) {
+        why = `answered ${r.status}`;
+        continue;
+      }
+      const ext = (new URL(url).pathname.match(/\.[a-z0-9]{1,5}$/i)?.[0] ?? "").toLowerCase();
+      const path = `${sub}/${Bun.hash(url).toString(36)}${ext}`;
+      mkdirSync(join(dir, sub), { recursive: true });
+      writeFileSync(join(dir, path), new Uint8Array(await r.arrayBuffer()));
+      return { path };
+    } catch (e) {
+      why = (e as Error).message;
+    }
+  }
+  return { why };
+}
+
+/**
+ * Fetches the fonts the page is set in and writes them beside it with a stylesheet that names them there, and gives
+ * that stylesheet's path; null where they cannot be had. Google answers with the format the asking browser reads, so
+ * it is asked as a browser that reads woff2, which every browser a reader opens this in does.
+ */
+async function fontsInto(dir: string): Promise<string | null> {
+  try {
+    const ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+    const r = await fetch(FONTS_CSS, { signal: AbortSignal.timeout(20000), headers: { "user-agent": ua } });
+    if (!r.ok) return null;
+    let css = await r.text();
+    const urls = [...new Set([...css.matchAll(/url\((https:[^)]+)\)/g)].map((m) => m[1]))];
+    if (!urls.length) return null;
+    for (const u of urls) {
+      const got = await fetchInto(u, dir, "fonts");
+      if (!("path" in got)) return null;
+      css = css.split(u).join(basename(got.path));
+    }
+    writeFileSync(join(dir, "fonts", "fonts.css"), css);
+    return "fonts/fonts.css";
+  } catch {
+    return null;
   }
 }
 

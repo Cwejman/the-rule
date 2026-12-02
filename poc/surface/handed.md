@@ -51,10 +51,14 @@ Opened from disk, a page cannot fetch the files beside it, so everything the pag
 
 Every page opened from disk shares one store in the browser, so a reader's settings carry from one export to the next. That is accepted.
 
-*The author's, 2026-12-02: a folder that runs offline, the images beside it, git dropped, the edits dropped, the default set at export, and the shared store accepted. The fonts and remote images fetched at export, and the flags' names, are the session's.*
+As built, the folder holds `index.html`, the body's images at their paths, `remote/` for what was fetched and `fonts/` with its stylesheet, about four megabytes for this repository, most of it the fonts. It is marked as an export, so a later export into it clears it first; a folder holding anything else is refused and left as it was. A host that refuses a remote image is asked once more, since Wikimedia turned one away the first time; one that still refuses leaves the image remote, and the export says so.
+
+*The author's, 2026-12-02: a folder that runs offline, the images beside it, git dropped, the edits dropped, the default set at export, and the shared store accepted. The fonts and remote images fetched at export, the flags' names, and the mark that lets a folder be cleared are the session's.*
 
 ## 4. ![A speech bubble holding a question](../.img/open.icon.svg) Proved before it ships
 
 The page goes to a real client, so nothing here ships until it is shown not to have moved what it did not mean to. Laid by hand, the page is screenshotted against the commit before this change across the states a reader reaches, wide and on a phone, and every one must match; fixed, the same states are read by the author; and the export is opened from disk and read with no network.
 
-*The author's, 2026-12-02, that touching this asks an extensive regression test. How it is run is the session's.*
+As run on 2026-12-02, twenty-four states were screenshotted in Chromium against the commit before this change, each taken once the page stood still: walks by the keys, a going in, the whole unfolded, an undo, each program pressed, the layouts, the dock at the left, light, two layouts of the reader's own, a head and the tree pointed at, a program and a gap dragged, git's history read, and a tablet and a phone. A control run of the old page against itself found the same states alike, once text was drawn without subpixel colour and the fonts were served from one copy to both. Laid by hand, every state matched but the settings, where the new switch stands. Fixed, every difference was read and was the arranging taken out. The export was opened from disk with the network cut, and asked for nothing outside its folder, failed nothing, and drew its fonts and its three images.
+
+*Seen, 2026-12-02. The harness stands outside the repository, in the session's scratch.*
