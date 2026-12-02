@@ -1680,6 +1680,8 @@ type Settings = {
   plateGrain: "brief" | "file";
   /** whether git's programs are offered at all: off until a reader turns them on */
   git: "off" | "on";
+  /** whether the page stands fixed as the defaults lay it, or is laid by hand: dragged, sized, and kept as layouts */
+  arrange: "fixed" | "hand";
   /** whether a brief's slice of the colour wheel is shared among every brief beneath it, or among the files placed in it */
   colour: "brief" | "file";
   /** where the colour wheel is laid from: the root, or, as a trial, the scope, all outside it grey */
@@ -1737,6 +1739,7 @@ const DEFAULTS: Settings = {
   plate: "whole",
   plateGrain: "brief",
   git: "off",
+  arrange: "fixed",
   colour: "brief",
   colourFrom: "root",
   crumb: "brief",
@@ -2341,7 +2344,7 @@ const ACTS: Record<string, Action> = {
         keys: [{ key: String(i + 1) }],
         help: () => (i === settings.slot ? `Layout ${i + 1}, the one in use.` : `Lays the page as layout ${i + 1} holds it: its programs, where each stands and how wide, and the settings in their heads.`),
         also: "Its card, among the layouts the dock raises.",
-        can: () => !narrow() && (i === settings.slot || !!settings.layouts[i]),
+        can: () => !narrow() && byHand() && (i === settings.slot || !!settings.layouts[i]),
         run: () => (layIn(i), raiseOverview(false)),
       },
     ]),
@@ -2356,7 +2359,7 @@ const ACTS: Record<string, Action> = {
         keys: [c],
         help: () => (shownNow(k) ? `Takes ${PROGRAMS[k].name.split(":")[0]} away; pressed again, it comes back where it stood.` : `Adds ${PROGRAMS[k].name.split(":")[0]}, back where it stood.`),
         also: "Its icon in the dock.",
-        can: () => !narrow() && offered(k),
+        can: () => !narrow() && pressable(k),
         run: () => pressProgram(k),
       },
     ]),
@@ -3073,7 +3076,7 @@ const narrow = (): boolean => ui.areas.clientWidth < settings.measure + 3 * sett
  * The outline and the radial are not among them: neither has a touch reading of its own.
  */
 const narrowChoices = (): string[] => [
-  fits().lane ? "canvas" : "lane",
+  ...(byHand() ? [fits().lane ? "canvas" : "lane"] : []),
   ...(fits().lane && chooser.sheet === null ? ["shape"] : []),
   "settings",
   ...(touch ? [] : ["keys"]),
@@ -3210,11 +3213,27 @@ const DOCK: string[][] = [
 ];
 
 const isAlone = (k: string): boolean => PROGRAMS[k]?.alone === true;
+/**
+ * Whether the page is laid by hand, as this section says; fixed, it stands as the defaults lay it, and only the
+ * settings and the keys are pressed in and out beside it (handed.md).
+ */
+const byHand = (): boolean => settings.arrange === "hand";
+/** Whether the page was written with git's history beside it, which an export never is. */
+const historyHere = (): boolean => PAGE.history;
 /** Whether a program is offered: git's only where the reader has turned git's history on in the settings. */
-const offered = (k: string): boolean => PROGRAMS[k]?.world !== "history" || settings.git === "on";
+const offered = (k: string): boolean => PROGRAMS[k]?.world !== "history" || (settings.git === "on" && historyHere());
 /** The layout without what is not offered, so turning git off takes its programs off the page too. */
 const offeredLayout = (L: Column[]): Column[] => keptLayout(L.map((c) => ({ ...c, items: c.items.filter((it) => offered(it.k)) })));
-const layoutNow = (): Column[] => settings.layout;
+/** What a fixed page lets a reader press in and out beside its row: nothing that moves the reading. */
+const FIXED_PRESSED = new Set(["settings", "keys"]);
+/** Whether a program has an icon in the dock and a letter: every one offered by hand, and fixed only those pressed. */
+const pressable = (k: string): boolean => offered(k) && (byHand() || FIXED_PRESSED.has(k));
+/** What a fixed page has pressed open beside its row, in the order pressed; it is not kept across a reload. */
+let fixedOpen: string[] = [];
+/** The fixed row: the default layout, with what is pressed open each a column at its right end. */
+const fixedLayout = (open: string[] = fixedOpen): Column[] => [...structuredClone(DEFAULTS.layout), ...open.map((k) => ({ items: [{ k }] }))];
+/** The row as it stands: the reader's own laid by hand, kept untouched while the page stands fixed. */
+const layoutNow = (): Column[] => (byHand() ? settings.layout : fixedLayout());
 
 /** Where a program stands: its column and its place in the stack, or null where it stands nowhere. */
 function whereIs(k: string, L: Column[] = layoutNow()): { c: number; i: number } | null {
@@ -3326,7 +3345,7 @@ let laidNow: Laid | null = null;
  * from the body's prose first, and of two as far the one at the right. Once only one is left, it narrows with the page.
  * What the page leaves over is spread among the spaces, the edges among them, or stands at the two edges.
  */
-function layRow(L: Column[] = settings.layout): Laid {
+function layRow(L: Column[] = layoutNow()): Laid {
   const s = settings;
   const g = s.gap;
   const x0 = dockRoom();
@@ -3494,6 +3513,7 @@ function added(k: string): Column[] | null {
  * Where there is no room for it, nothing changes: a press is the intent to add, never to swap one program for another.
  */
 function pressProgram(k: string): void {
+  if (!byHand()) return pressFixed(k);
   const L = layoutNow();
   if (shownNow(k)) {
     if (L.reduce((n, c) => n + c.items.length, 0) <= 1) return;
@@ -3514,12 +3534,30 @@ function pressProgram(k: string): void {
   drawAll();
 }
 
+/** Opens or closes the settings or the keys beside the fixed row, and shakes the icon where the row has no room for it. */
+function pressFixed(k: string): void {
+  if (!FIXED_PRESSED.has(k)) return;
+  if (!fixedOpen.includes(k) && !roomFor(k)) {
+    const b = ui.strips.querySelector<HTMLElement>(`.dock [data-program="${cssEsc(k)}"]`);
+    b?.classList.remove("refused");
+    void b?.offsetWidth;
+    b?.classList.add("refused");
+    return;
+  }
+  fixedOpen = fixedOpen.includes(k) ? fixedOpen.filter((x) => x !== k) : [...fixedOpen, k];
+  drawAll();
+}
+
+/** Whether a program that does not stand has room to come in: beside what stands by hand, or at the fixed row's end. */
+const roomFor = (k: string): boolean => (byHand() ? added(k) !== null : !layRow(fixedLayout([...fixedOpen, k])).gone.size);
+
 /** What the dock says of a program: what it is, and what a press and a drag would do with it. */
 function dockTip(k: string): string {
   const at = whereIs(k);
   const c = PROGRAM_KEYS[k];
   const name = PROGRAMS[k].name + (c ? ` (${chordName(c)})` : "");
-  const room = !shownNow(k) && added(k) !== null;
+  const room = !shownNow(k) && roomFor(k);
+  if (!byHand()) return at ? `${name} — press to close it` : room ? `${name} — press to open it beside the page` : `${name} — no room for it beside the page at this width`;
   if (!at) return room ? `${name} — press to add it, or drag it where you want it` : `${name} — no room for it beside what stands — take something away, or narrow what stands, to add it`;
   if (laid().gone.has(at.c)) return `${name} — out of sight, with no room for it at this width${room ? " — press to bring it in" : ""}`;
   if (layoutNow().reduce((n, c) => n + c.items.length, 0) <= 1) return `${name} — the last program cannot be taken away`;
@@ -3980,7 +4018,7 @@ function meterArc(t: number, r: number): string {
  * wheel no finger sends. They are not drawn, rather than drawn and idle.
  */
 const IDLE_NARROW = new Set(["flick", "room", "dock"]);
-const shownHere = (key: string): boolean => !(narrow() && IDLE_NARROW.has(key));
+const shownHere = (key: string): boolean => !(narrow() && IDLE_NARROW.has(key)) && (key !== "git" || (byHand() && historyHere()));
 
 /**
  * The settings that are the whole page's, in groups by what they change, each group its meters first and its switches
@@ -3990,7 +4028,7 @@ const shownHere = (key: string): boolean => !(narrow() && IDLE_NARROW.has(key));
 const GROUPS: { name: string; knobs: Knob["key"][]; switches: Switch["key"][] }[] = [
   { name: "type", knobs: ["zoom", "ratio", "leading"], switches: ["headings", "prose"] },
   { name: "colour", knobs: ["heads", "tint"], switches: ["theme", "colour", "colourFrom"] },
-  { name: "page", knobs: ["gap", "dim", "fade", "figure"], switches: ["room"] },
+  { name: "page", knobs: ["gap", "dim", "fade", "figure"], switches: ["room", "arrange"] },
   { name: "the body", knobs: ["speed"], switches: ["weight", "git"] },
 ];
 
@@ -4023,7 +4061,7 @@ function settingsHtml(): string {
 }
 
 /** The switches beneath the meters: a setting with a few named values, a row apiece. */
-type Switch = { key: "flick" | "theme" | "headings" | "prose" | "line" | "weight" | "tree" | "room" | "dock" | "git" | "colour" | "colourFrom" | "crumb"; name: string; values: (string | number)[]; labels?: string[] };
+type Switch = { key: "flick" | "theme" | "headings" | "prose" | "line" | "weight" | "tree" | "room" | "dock" | "git" | "arrange" | "colour" | "colourFrom" | "crumb"; name: string; values: (string | number)[]; labels?: string[] };
 const SWITCHES: Switch[] = [
   { key: "theme", name: "theme", values: THEMES },
   { key: "headings", name: "headings", values: FACES },
@@ -4038,6 +4076,7 @@ const SWITCHES: Switch[] = [
   { key: "room", name: "room left over", values: ["spread", "centred"] },
   { key: "dock", name: "the dock", values: ["foot", "left"] },
   { key: "git", name: "git's history", values: ["off", "on"] },
+  { key: "arrange", name: "the page", values: ["fixed", "hand"], labels: ["fixed", "laid by hand"] },
 ];
 
 /** Turns one meter to its setting's value in place, so a drag never redraws the figure under the pointer. */
@@ -4059,6 +4098,8 @@ function loadSettings(): void {
     // only what a setting is now is kept, so a name the page no longer knows is let go
     if (saved) settings = { ...DEFAULTS, ...Object.fromEntries(Object.entries(saved).filter(([k]) => k in DEFAULTS)) } as Settings;
   } catch {}
+  // the page may have set its own default after the settings were first copied, so a reader who set none follows it
+  if (!saved || !("arrange" in saved)) settings.arrange = DEFAULTS.arrange;
   if (settings.git !== "on") settings.git = "off";
   const alone = (settings.alone ?? {}) as Partial<Settings["alone"]>;
   settings.alone = {
@@ -5749,7 +5790,7 @@ type Fit = Record<PaneName, boolean> & {
  */
 function fitsAlone(): Fit {
   const s = settings;
-  const pane = s.alone.pane;
+  const pane = byHand() ? s.alone.pane : "lane";
   const w = railWidth();
   const rail = pane === "lane" && s.alone.rail !== null && ui.areas.clientWidth - w - 2 * s.gap >= RAIL.lane ? w : 0;
   return { lane: pane === "lane", canvas: pane === "canvas", dish: false, panes: [pane], gutterL: false, gutterR: false, gutter: 0, rail, railSide: s.alone.rail ?? "left" };
@@ -6018,6 +6059,8 @@ function drawHosted(k: string): void {
  * one that can, and between two growing figures of a stack. Nothing is drawn for them but the pointer saying so.
  */
 function drawSeams(): void {
+  // a fixed page is not sized by hand, so it has no gaps to pull
+  if (!byHand()) return void (ui.seams.innerHTML = "");
   const L = layoutNow();
   const pulls = (c: number | null) => c !== null && pullable(L[c]);
   const reach = 24;
@@ -6069,7 +6112,7 @@ function drawHeads(): void {
     .map(
       ([k, b]) =>
         `<div class="phead${k === nearHead ? " near" : ""}${PROGRAMS[k].world === "history" ? " git" : ""}" data-head="${esc(k)}" style="left:${Math.round(b.x + headSide(k))}px;top:${headTop(k, b)}px;width:${Math.round(b.w - 2 * headSide(k))}px">` +
-        `<button class="grip" data-grip="${esc(k)}" data-tip="${esc(`${PROGRAMS[k].name} — drag to move it, or hold alt and drag anywhere on it`)}">${programIcon(k)}</button>` +
+        (byHand() ? `<button class="grip" data-grip="${esc(k)}" data-tip="${esc(`${PROGRAMS[k].name} — drag to move it, or hold alt and drag anywhere on it`)}">${programIcon(k)}</button>` : "") +
         `<span class="own">${headSettings(k)}</span>${headDepth(k)}</div>`,
     )
     .join("");
@@ -7029,7 +7072,7 @@ function drawChooser(): void {
     // the foot is one row and it is always drawn: the choices stand in it, and the acts of what is chosen stand beside
     // them, so nothing hides anything else and nothing is two presses away
     const acts = actingOnCanvas() ? `<div class="pill glass">${FOOT_ACTS.map((id) => footBadge(id, card.a!)).join("")}</div>` : "";
-    ui.strips.innerHTML = `<div class="strip foot">${acts}<div class="pill glass">${settings.git === "on" ? switchHtml() : ""}${narrowChoices().map(pickNarrowHtml).join("")}</div></div>`;
+    ui.strips.innerHTML = `<div class="strip foot">${acts}<div class="pill glass">${pressable("gitProse") ? switchHtml() : ""}${narrowChoices().map(pickNarrowHtml).join("")}</div></div>`;
     return;
   }
   // widened, the dock comes back whole and nothing stands open over the reading
@@ -7042,15 +7085,15 @@ function drawChooser(): void {
     // a program of git's that stands while the history is first read breathes, as the switch did
     const busy = at && PROGRAMS[k].world === "history" && past.status === "loading" && !gitReady() ? " busy" : "";
     // what cannot be seen and has no room to be added says so before it is pressed
-    const full = !shownNow(k) && added(k) === null ? " full" : "";
+    const full = !shownNow(k) && !roomFor(k) ? " full" : "";
     return `<button class="pick${at ? " on" : ""}${denied}${fixed}${busy}${full}" data-program="${esc(k)}" data-tip="${esc(dockTip(k))}">${programIcon(k)}</button>`;
   };
-  const groups = DOCK.filter((g) => g.some(offered)).map((g) => `<span class="group">${g.filter(offered).map(pick).join("")}</span>`).join("");
+  const groups = DOCK.filter((g) => g.some(pressable)).map((g) => `<span class="group">${g.filter(pressable).map(pick).join("")}</span>`).join("");
   // the layouts stand in a group of their own at the dock's end, since they are not a program but every arrangement of them
   const n = slotsNow().filter(Boolean).length;
   const said = overview ? "the layouts — press, or escape, to go back to the page" : `the layouts — ${n} kept; press to see them all, or lay one by its digit`;
   const layouts = `<span class="group"><button class="pick${overview ? " on" : ""}" data-overview data-tip="${esc(said)}">${icon("layouts")}</button>${switchPress("dock", "side", { foot: "the dock stands at the foot", left: "the dock stands at the left" })}</span>`;
-  ui.strips.innerHTML = `<div class="strip dock ${settings.dock}">${groups}${layouts}</div>`;
+  ui.strips.innerHTML = `<div class="strip dock ${settings.dock}">${groups}${byHand() ? layouts : ""}</div>`;
 }
 
 // ### 3.12.1 The card at the foot
@@ -8020,7 +8063,7 @@ const onClick = (e: MouseEvent): void => {
   // the overview answers its own presses before anything of the page, a selection left in the prose included, and a press
   // on its ground lets it go; the clicks that follow a press that let it go land on the page beneath, so they are let go
   if (performance.now() < overviewQuiet) return;
-  if (t.closest(".dock [data-overview]")) return void raiseOverview(!overview);
+  if (t.closest(".dock [data-overview]") && byHand()) return void raiseOverview(!overview);
   if (t.closest("#layouts")) {
     const drop = t.closest<HTMLElement>("[data-droplayout]");
     if (drop) return void dropLayout(Number(drop.dataset.droplayout));
@@ -8123,6 +8166,12 @@ const onClick = (e: MouseEvent): void => {
       onBody(() => (state.index = indexBody(state.body!)));
       inGit(() => (state.index = indexBody(state.body!)));
     }
+    // the settings were pressed to make this change, so they stay open as the page turns fixed or laid by hand
+    if (key === "arrange") {
+      fixedOpen = byHand() ? [] : ["settings"];
+      if (byHand() && !whereIs("settings")) settings.layout = added("settings") ?? settings.layout;
+      if (!byHand()) (raiseOverview(false), (narrowWorld = "body"));
+    }
     if (key === "git") {
       settings.layout = offeredLayout(settings.layout);
       settings.layouts = settings.layouts.map((h) => h && withHeld(h, heldNow));
@@ -8174,7 +8223,7 @@ let drag: {
 const pointerDown = (e: PointerEvent): void => {
   if (e.button !== 0) return;
   // wide, a gap is pulled, and a program is taken by its grip, by its icon in the dock, or anywhere with alt held
-  if (!narrow()) {
+  if (!narrow() && byHand()) {
     const t = e.target as HTMLElement;
     const seam = t.closest<HTMLElement>("[data-seam]");
     const vseam = t.closest<HTMLElement>("[data-vseam]");
@@ -8667,6 +8716,16 @@ function wire(): void {
 
 const inlined: string | null = typeof document === "undefined" ? null : (document.getElementById("substrate")?.textContent ?? null);
 
+/**
+ * What the page was written as. An export opens from disk, where nothing beside it can be fetched, so it carries no
+ * history and no edits, and says whether it opens fixed or laid by hand, which a reader's own choice still overrides.
+ */
+const PAGE: { history: boolean; arrange?: Settings["arrange"] } = {
+  history: true,
+  ...(typeof document === "undefined" ? {} : JSON.parse(document.getElementById("page")?.textContent ?? "{}")),
+};
+if (PAGE.arrange === "fixed" || PAGE.arrange === "hand") DEFAULTS.arrange = PAGE.arrange;
+
 const load = async (): Promise<Body> => (inlined !== null ? JSON.parse(inlined) : (await fetch("/body")).json());
 
 /** What the page says of the body at its head, its title and its warnings, whichever substrate the lane reads. */
@@ -8703,8 +8762,9 @@ function setBody(body: Body): void {
   state.index = indexBody(body);
   sayBody(body);
   drawFavicon(body);
-  // when each brief was last edited comes after, once it is read, and is read again with every change of the body
-  void loadEdits();
+  // when each brief was last edited comes after, once it is read, and is read again with every change of the body;
+  // it is git's, so a page written without git's history has none
+  if (historyHere()) void loadEdits();
   if (first) {
     // read before the address is written back, since writing it keeps the lane as it stands, which is not yet laid
     const kept = recalledLane();
