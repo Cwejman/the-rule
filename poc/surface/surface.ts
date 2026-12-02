@@ -3685,14 +3685,16 @@ function pressProgram(k: string): void {
 /** Opens or closes the settings or the keys beside the fixed row, and shakes the icon where the row has no room for it. */
 function pressFixed(k: string): void {
   if (!FIXED_PRESSED.has(k)) return;
-  if (!fixedOpen.includes(k) && !roomFor(k)) {
+  // a press on what is open but has given way asks for it, as one on what is closed does, and never closes it unseen
+  const shown = shownNow(k);
+  if (!shown && !roomFor(k)) {
     const b = ui.strips.querySelector<HTMLElement>(`.dock [data-program="${cssEsc(k)}"]`);
     b?.classList.remove("refused");
     void b?.offsetWidth;
     b?.classList.add("refused");
     return;
   }
-  fixedOpen = fixedOpen.includes(k) ? fixedOpen.filter((x) => x !== k) : [...fixedOpen, k];
+  fixedOpen = shown ? fixedOpen.filter((x) => x !== k) : [...fixedOpen.filter((x) => x !== k), k];
   fixedNow = null;
   drawAll();
 }
@@ -3701,7 +3703,8 @@ function pressFixed(k: string): void {
 const roomFor = (k: string): boolean => {
   if (byHand()) return added(k) !== null;
   const L = fixedLayout([...fixedOpen.filter((x) => x !== k), k]);
-  return !layRow(L).gone.has(L.length - 1);
+  const at = whereIs(k, L);
+  return !!at && !layRow(L).gone.has(at.c);
 };
 
 /** What the dock says of a program: what it is, and what a press and a drag would do with it. */
