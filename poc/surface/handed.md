@@ -34,13 +34,15 @@ The settings open on a group of their own, more, whose one switch is named for w
 
 - Git's history is offered only when the page is laid by hand, since git's programs are programs laid in the row.
 
+- The settings offer what any reader sets: the size, the lines, the prose's face and the theme, beneath the switch. The rest is the author's tuning, offered once the switch is on, and holds its value meanwhile.
+
 - A program's head keeps its own settings and the depth, which are reading rather than arranging, and loses only its grip.
 
 - On a phone, which has no row, the foot no longer offers the canvas, and the lane stands alone.
 
 A reader's layout is kept while the page is fixed, so turning arranging back on returns the page as they left it, with the settings they pressed it from added beside it where there is room.
 
-*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings; and the author's, 2026-12-03, that a fixed page is still sized by its gaps, as any reasonable page is. What the dock keeps and where it stands, the row giving way for the settings, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's; and the switch standing first, named for what it brings, is the session's answer to the author finding it nowhere, 2026-12-03.*
+*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings; and the author's, 2026-12-03, that a fixed page is still sized by its gaps, as any reasonable page is. What the dock keeps and where it stands, the row giving way for the settings, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's; and the switch standing first, named for what it brings, is the session's answer to the author finding it nowhere, 2026-12-03; the author's, the same day, that settings a reader does not need wait behind it too, and which those are is the session's.*
 
 ## 3. ![An open door](.img/door.icon.svg) The export
 

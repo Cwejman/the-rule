@@ -4188,7 +4188,14 @@ function meterArc(t: number, r: number): string {
  * wheel no finger sends. They are not drawn, rather than drawn and idle.
  */
 const IDLE_NARROW = new Set(["flick", "room", "dock"]);
-const shownHere = (key: string): boolean => !(narrow() && IDLE_NARROW.has(key)) && (key !== "git" || (byHand() && historyHere()));
+/**
+ * What a fixed page offers among the settings: what any reader sets, the size, the lines, the face and the theme, and
+ * the switch that brings the rest. Everything else is the author's tuning, offered once the page is laid by hand, and
+ * holds its value meanwhile (handed.md).
+ */
+const READER_SETTINGS = new Set(["zoom", "leading", "prose", "theme", "arrange"]);
+const shownHere = (key: string): boolean =>
+  !(narrow() && IDLE_NARROW.has(key)) && (key !== "git" || (byHand() && historyHere())) && (byHand() || READER_SETTINGS.has(key));
 
 /**
  * The settings that are the whole page's, in groups by what they change, each group its meters first and its switches
