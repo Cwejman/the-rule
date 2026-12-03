@@ -29,7 +29,7 @@
 // coherent, declarative over imperative, data over logic, pure functions with
 // their side effects kept apart, flat data with one source of truth.
 
-import { readFileSync, existsSync, statSync, writeFileSync, watch, openSync, readSync, closeSync, mkdirSync, copyFileSync, renameSync, rmSync, readdirSync } from "node:fs";
+import { readFileSync, existsSync, statSync, writeFileSync, watch, openSync, readSync, closeSync, mkdirSync, copyFileSync, renameSync, rmSync, readdirSync, realpathSync } from "node:fs";
 import { resolve, dirname, relative, join, sep, basename } from "node:path";
 import { marked } from "marked";
 
@@ -364,16 +364,19 @@ async function build(rootArg: string, out: string): Promise<void> {
 const EXPORT_MARK = ".surface-export";
 
 async function exportTo(rootArg: string, dirArg: string, arrange: "fixed" | "hand"): Promise<void> {
-  const dir = resolve(dirArg);
-  if (existsSync(dir) && !statSync(dir).isDirectory()) throw new Error(`${dirArg} is a file, not a folder`);
-  const held = existsSync(dir) ? readdirSync(dir) : [];
+  const refuse = (why: string): never => (console.error(why), process.exit(1));
+  // a link to a folder is written through, into the folder it names, and never replaced by one of its own
+  const dir = existsSync(resolve(dirArg)) ? realpathSync(resolve(dirArg)) : resolve(dirArg);
+  if (existsSync(dir) && !statSync(dir).isDirectory()) refuse(`${dirArg} is a file, not a folder; give an empty folder or a new one`);
+  // what a file browser leaves behind in a folder it opened is not anything the folder holds
+  const held = existsSync(dir) ? readdirSync(dir).filter((f) => f !== ".DS_Store" && f !== "Thumbs.db") : [];
   if (held.length && !held.includes(EXPORT_MARK)) {
-    console.error(`${dirArg} holds files that are not an export; give an empty folder or a new one`);
-    process.exit(1);
+    refuse(`${dirArg} holds files that are not an export; give an empty folder or a new one`);
   }
   const body = await trace(rootArg);
   body.warnings.forEach((w) => console.warn("  " + w));
-  if (held.length) rmSync(dir, { recursive: true });
+  if (!body.briefs.length) refuse(`nothing was traced from ${rootArg}, so nothing is written`);
+  if (held.length) (rmSync(dir, { recursive: true }), console.log(`  the export already in ${dirArg} was cleared first`));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, EXPORT_MARK), "written by the surface's --export; a later export into this folder clears it\n");
   const rootDir = dirname(rootFileOf(rootArg));
@@ -394,21 +397,27 @@ async function exportTo(rootArg: string, dirArg: string, arrange: "fixed" | "han
       if ("path" in got) t.src = rel(got.path);
     }
   }
-  fetched.forEach((got, u) => "why" in got && console.warn(`  a remote image could not be fetched (${got.why}), and stays remote: ${u}`));
+  const missed = [...fetched].filter(([, got]) => "why" in got);
+  missed.forEach(([u, got]) => console.warn(`  a remote image could not be fetched (${(got as { why: string }).why}), and stays remote: ${u}`));
   const fonts = await fontsInto(dir);
   if (!fonts) console.warn("  the fonts could not be fetched, so the page reads in the system's faces");
   writeFileSync(join(dir, "index.html"), page(body, await clientScript(), { fonts, page: { history: false, arrange } }));
   const n = files.size + [...fetched.values()].filter((got) => "path" in got).length;
   console.log(`${body.briefs.length} briefs from ${body.root} → ${join(dir, "index.html")}, ${n} image${n === 1 ? "" : "s"} beside it${fonts ? ", and the fonts" : ""}; it opens ${arrange === "hand" ? "laid by hand" : "fixed"}`);
+  // a folder that would reach out of its machine is not what was asked for, so it is said by the exit as well as in words
+  if (missed.length || !fonts) {
+    console.error(`the folder is written, but does not open wholly offline: ${[missed.length ? `${missed.length} remote image${missed.length === 1 ? "" : "s"}` : "", fonts ? "" : "the fonts"].filter(Boolean).join(" and ")} could not be fetched; export again once the network allows`);
+    process.exit(1);
+  }
 }
 
 /**
  * Fetches a remote file into the folder under a name from its address, and gives its path there, or why it could not;
- * a host that refuses once is asked once more, since one may turn away a request that follows close on another.
+ * a host that refuses is asked twice more, waiting longer each time, since one may turn away requests that come close.
  */
 async function fetchInto(url: string, dir: string, sub: string): Promise<{ path: string } | { why: string }> {
   let why = "";
-  for (const wait of [0, 1500]) {
+  for (const wait of [0, 2000, 6000]) {
     await Bun.sleep(wait);
     try {
       const r = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { "user-agent": "the-surface-export" } });
@@ -443,7 +452,7 @@ async function fontsInto(dir: string): Promise<string | null> {
     if (!urls.length) return null;
     for (const u of urls) {
       const got = await fetchInto(u, dir, "fonts");
-      if (!("path" in got)) return null;
+      if (!("path" in got)) return (rmSync(join(dir, "fonts"), { recursive: true, force: true }), null);
       css = css.split(u).join(basename(got.path));
     }
     writeFileSync(join(dir, "fonts", "fonts.css"), css);
@@ -3386,7 +3395,10 @@ function fixedLayout(open: string[] = fixedOpen): Column[] {
 /** Keeps a row's pulled widths where the page keeps them: in the layout laid by hand, or by program for the fixed row. */
 function keepWidths(L: Column[]): void {
   if (byHand()) return void (settings.layout = L);
-  settings.fixedWidths = Object.fromEntries(L.flatMap((c) => (c.w && c.items.length === 1 ? [[c.items[0].k, c.w]] : [])));
+  // only the programs standing in the row are written, so one closed or given way keeps the width it was pulled to
+  const widths = { ...settings.fixedWidths };
+  L.forEach((c) => c.items.length === 1 && (c.w ? (widths[c.items[0].k] = c.w) : delete widths[c.items[0].k]));
+  settings.fixedWidths = widths;
   fixedNow = null;
 }
 /** The fixed row as last laid, measured again wherever the row is: it asks the row's width of every lookup otherwise. */
@@ -4190,7 +4202,7 @@ function meterArc(t: number, r: number): string {
 const IDLE_NARROW = new Set(["flick", "room", "dock"]);
 /**
  * What a fixed page offers among the settings: what any reader sets, the size, the lines, the face and the theme, and
- * the switch that brings the rest. Everything else is the author's tuning, offered once the page is laid by hand, and
+ * the switch that brings the rest. Everything else is finer tuning, offered once the page is laid by hand, and
  * holds its value meanwhile (handed.md).
  */
 const READER_SETTINGS = new Set(["zoom", "leading", "prose", "theme", "arrange"]);
@@ -4279,6 +4291,7 @@ function loadSettings(): void {
   } catch {}
   // the page may have set its own default after the settings were first copied, so a reader who set none follows it
   if (!saved || !("arrange" in saved)) settings.arrange = DEFAULTS.arrange;
+  else arrangeChosen = true;
   const widths = (settings.fixedWidths ?? {}) as Record<string, unknown>;
   settings.fixedWidths = Object.fromEntries(Object.entries(widths).filter((e): e is [string, number] => typeof e[1] === "number" && e[1] > 0));
   if (settings.git !== "on") settings.git = "off";
@@ -4327,8 +4340,15 @@ function settleHeld(): void {
 const saveSettings = (): void =>
   void localStorage.setItem(
     SETTINGS_KEY,
-    JSON.stringify(Object.fromEntries(Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[k as keyof Settings])))),
+    JSON.stringify(
+      Object.fromEntries(Object.entries(settings).filter(([k, v]) => (k === "arrange" && arrangeChosen) || JSON.stringify(v) !== JSON.stringify(DEFAULTS[k as keyof Settings]))),
+    ),
   );
+/**
+ * Whether the reader has chosen how the page is laid. Their choice is kept even where it is the page's own default,
+ * since an export sets that default, and a reader who turned arranging off must find it off in the next one too.
+ */
+let arrangeChosen = false;
 
 // ### 3.8.1 The keys: every act and what fires it
 //
@@ -4349,8 +4369,9 @@ const KEY_GROUPS: { of: string; acts: string[]; tight?: boolean; marked?: boolea
   { of: "the layouts", acts: Array.from({ length: 9 }, (_, i) => `layout${i + 1}`), tight: true },
 ];
 
+// a fixed page lists only what acts on it: the letters it presses, and no layouts at all
 const keysHtml = (): string =>
-  `<div class="keys">${KEY_GROUPS.map((g) => `<div class="group"><span class="of chrome dim">${esc(g.of)}</span>${g.tight ? `<span class="row">${g.acts.map((id) => badgeHtml(id, undefined, true)).join("")}</span>` : g.acts.filter((id) => !id.startsWith("program-") || offered(id.slice(8))).map((id) => badgeHtml(id, undefined, false, g.marked)).join("")}</div>`).join("")}</div>`;
+  `<div class="keys">${KEY_GROUPS.filter((g) => g.of !== "the layouts" || byHand()).map((g) => `<div class="group"><span class="of chrome dim">${esc(g.of)}</span>${g.tight ? `<span class="row">${g.acts.map((id) => badgeHtml(id, undefined, true)).join("")}</span>` : g.acts.filter((id) => !id.startsWith("program-") || pressable(id.slice(8))).map((id) => badgeHtml(id, undefined, false, g.marked)).join("")}</div>`).join("")}</div>`;
 
 // ## 3.9 The shape: the lane as laid
 //
@@ -8348,6 +8369,7 @@ const onClick = (e: MouseEvent): void => {
     }
     // the settings were pressed to make this change, so they stay open as the page turns fixed or laid by hand
     if (key === "arrange") {
+      arrangeChosen = true;
       // the row was measured as the other arrangement laid it, so it is measured again before it is asked of
       laidNow = null;
       fixedNow = null;

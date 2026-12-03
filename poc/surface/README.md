@@ -70,7 +70,7 @@ Since 2026-12-02 that laying is opted into. Handed to a reader who will not lay 
 
 [The page handed over](handed.md)
 
-*The author's, 2026-09-15 and 2026-09-16; both are built, and the canvas's design is open where its own foot says so. History, 2026-09-21, is open; built as a pane 2026-09-27, and as a mode 2026-09-28. The page laid by hand, 2026-10-01, is open, and built the same day but for the meeting of the two worlds.*
+*The author's, 2026-09-15 and 2026-09-16; both are built, and the canvas's design is open where its own foot says so. History, 2026-09-21, is open; built as a pane 2026-09-27, and as a mode 2026-09-28. The page laid by hand, 2026-10-01, is open, and built the same day but for the meeting of the two worlds. The page handed over, 2026-12-02, is open, and built the same day.*
 
 ## 5. ![A speech bubble holding a question](../.img/open.icon.svg) Open questions
 

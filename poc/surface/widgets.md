@@ -280,6 +280,8 @@ Settings is a wing widget that edits [the settings](framework.md#5-settings-as-d
 
 They stand in groups by what they change, each group named over a hairline with its meters first and its switches after: the type, the colour, the page, how the reading moves, then the canvas's and git's own. A setting a program holds as its own, the tree's room or the plate's reach, is set in that program's head and is not among them.
 
+Since 2026-12-02 a group of its own, more, stands first, holding the switch that lays the page by hand and, laid by hand, git's history; on a fixed page only the size, the lines, the prose's face and the theme stand beneath it, as [the page handed over](handed.md#2--the-switch) says.
+
 *Reasoned, the author's, 2026-09-13; [a dial](refused.md#w-a-dial) was built first and refused. The groups, the author's ask of 2026-10-14, when the meters ran past the wing's edge and the switches stood as one list in no order, their names and values wrapping a word at a time.*
 
 ### 6.1 The meters
@@ -364,6 +366,6 @@ A cell marked or lit lights up as a coloured lamp does, and never darkens: on a 
 
 The keys is a wing widget: every act with the key that fires it, grouped by what each works on: the brief, the scope, the reading, the map, the lane, [the programs](layout.md#72-a-letter-presses-each-icon) by their letters and [the layouts](layout.md#8--layouts) by their digits. Most acts stand as [a badge where their object stands](#17-a-key-stands-as-a-badge-where-its-act-stands); the arrows that move the reading, the letters and the digits have no object on the page, and this is where a reader meets them.
 
-It answers for the focus, so what the space bar would do now is what it says, and an act out of reach stands quiet in its place. Every badge in it is pressable, and each tells what it does on pointing, so it is the help as well as the list.
+It answers for the focus, so what the space bar would do now is what it says, and an act out of reach stands quiet in its place. On a fixed page it lists only the letters that act there, the settings' and its own, and no layouts, as [the page handed over](handed.md#2--the-switch) says. Every badge in it is pressable, and each tells what it does on pointing, so it is the help as well as the list.
 
 *The author's ask of 2026-09-16, that every act available as a shortcut be visible somewhere; a figure rather than an overlay, since [an overlay stays refused](refused.md#j-an-overlay-at-all) and a figure is one function and one name. Whether it earns its place once the badges stand where the acts are is open.*
