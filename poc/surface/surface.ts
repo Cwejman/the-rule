@@ -4287,11 +4287,15 @@ function drawMeter(el: HTMLElement): void {
   if (told) told.textContent = shown;
 }
 
-const SETTINGS_KEY = "surface.settings";
+/**
+ * Where the settings are kept. Every page opened from disk shares one store, so an export keeps its own under its
+ * place on disk, and opens on its own defaults rather than on whatever another page was set to (handed.md).
+ */
+const settingsKey = (): string => (PAGE.history ? "surface.settings" : `surface.settings:${location.pathname}`);
 function loadSettings(): void {
   let saved: Record<string, unknown> | null = null;
   try {
-    saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null");
+    saved = JSON.parse(localStorage.getItem(settingsKey()) ?? "null");
     // only what a setting is now is kept, so a name the page no longer knows is let go
     if (saved) settings = { ...DEFAULTS, ...Object.fromEntries(Object.entries(saved).filter(([k]) => k in DEFAULTS)) } as Settings;
   } catch {}
@@ -4345,7 +4349,7 @@ function settleHeld(): void {
  */
 const saveSettings = (): void =>
   void localStorage.setItem(
-    SETTINGS_KEY,
+    settingsKey(),
     JSON.stringify(
       Object.fromEntries(Object.entries(settings).filter(([k, v]) => (k === "arrange" && arrangeChosen) || JSON.stringify(v) !== JSON.stringify(DEFAULTS[k as keyof Settings]))),
     ),

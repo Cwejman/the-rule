@@ -62,11 +62,11 @@ Opened from disk, a page can show the images and fonts beside it but cannot fetc
 
 - With `--by-hand` the page opens laid by hand, and without it fixed. Once a reader has pressed the switch their choice is kept and wins over either, even where it matches the page's own default.
 
-In Chromium, where it was seen, every page opened from disk shares one store in the browser, so a reader's settings carry from one export to the next, the switch among them. The author accepts this.
+In Chromium, where it was seen, every page opened from disk shares one store in the browser, so an export keeps its settings under its own place on disk: it opens on its own defaults, whatever another page was set to, and keeps only what is changed in it.
 
 As built, the folder holds `index.html`, the body's images at their paths, `remote/` for what was fetched and `fonts/` with its stylesheet, about four megabytes for this repository, most of it the fonts. It is marked as an export, so a later export into it clears it first, and says so; a folder holding anything else, or a file, is refused and left as it was, a link to a folder is written through into the folder it names, and a root that traces nothing writes nothing. A host that refuses a remote image is asked twice more, waiting longer each time. Where an image or the fonts still cannot be had, the folder is written but the export ends in failure, saying what is missing, since a folder that reaches out of its machine is not what was asked for.
 
-*The author's, 2026-12-02: a folder that runs offline, the images beside it, git's history and the last edits left out, the default set at export, and the shared store accepted. The fonts and remote images fetched at export, the flags' names, and the mark that lets a folder be cleared are the session's. Seen as built, 2026-12-02; the further askings are there because Wikimedia turned the one image here away, and the failing end because a rubber duck found the folder reported whole when it was not, 2026-12-03.*
+*The author's, 2026-12-02: a folder that runs offline, the images beside it, git's history and the last edits left out, the default set at export, and the shared store accepted; the author's, 2026-12-03, that an export opens on its own defaults after all, when another page's settings drew its tree abnormally large. The fonts and remote images fetched at export, the flags' names, and the mark that lets a folder be cleared are the session's. Seen as built, 2026-12-02; the further askings are there because Wikimedia turned the one image here away, and the failing end because a rubber duck found the folder reported whole when it was not, 2026-12-03.*
 
 ## 4. ![The reading line between two quiet lines](.img/focus.icon.svg) Steady for a reader
 
