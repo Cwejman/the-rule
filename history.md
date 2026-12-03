@@ -5,7 +5,7 @@ kind: record
 
 # History
 
-How this repository came to be what it is, told over its commits. It is told in four periods of its life, newest first, each period by the days, sittings or labs in it, and each of those by the runs of work it held, with the commits standing beneath as leaves. Newest stands first at every level, so a story above another is later.
+How this repository came to be what it is, told over its commits. It is told in five periods of its life, newest first, each period by the days, sittings or labs in it, and each of those by the runs of work it held, with the commits standing beneath as leaves. Newest stands first at every level, so a story above another is later.
 
 The stories name a few things often. The law is [the rule](rule.md), called the code until 2026-09-17. The arc is this repository's knowledge, begun inside OpenLight, the author's larger project, and cut out as this repository on 2026-09-14. The study is the ten labs that found the law, each running under an edition, a version of the law, and the sweep is the research of August they read. The practice says how the law is kept in markdown and git, and the skill what a session does with it. The author's thinking is their dictation, held as said a day to a file, and the ideas are the threads held open beside the law. The pilot is the first working form of the author's aim as OpenLight lays it, and as it stands it reads and cannot yet write or run anything.
 
@@ -14,6 +14,24 @@ Knowledge under the law is made of briefs, each a heading with its prose, whose 
 The surface is the page the body is read on. Before it, on 2026-09-11, a monitor built to watch a lab became a first surface, and a program called the reader program took its place; both were retired on 2026-09-12. The surface's lane holds the prose, and the brief under its reading line, a line across the lane, is where the reader stands. The shape is a small drawing of the lane standing beside it. The canvas draws the same as a map of nodes, and the plate draws the body whole as one round figure, which grown to a pane is the dish. The middle is where the panes stand, and an act is anything a reader can do there, by a key or a press. Since 2026-10-01 the page is laid by hand: a row of columns, each a stack of programs, each program under a head of its own, brought in and taken away from a dock, with the way down, the line of levels a reader has come down, saying where they stand. A world is what a program reads, the body's or git's. [The surface's own brief](poc/surface/README.md) has the rest, and [its brief on history](poc/surface/history.md) how it reads this file. A fresh head is a session that reads a draft cold, and a cold review does the same to code. History itself means three things here: git's record of commits, this file's stories over it, and the surface's way of reading them.
 
 *Begun 2026-09-27. A story's confidence holds for everything beneath it unless one says otherwise, and where none says, a story was reasoned on 2026-09-29 by a later session from the commits and the briefs they wrote, the messages carried as written and not checked against the files. A day that says otherwise says so at its head, and a few stories carry a note of their own.*
+
+## The surface is handed over
+
+From 2026-12-02 the surface goes out to readers who will not lay it: it stands fixed until a reader turns arranging on, and it is written out as a folder that opens from disk. What came between 2026-10-12 and 2026-11-01 is not yet told here.
+
+### The page is fixed, and written out as a folder
+
+On 2026-12-02 the author came back after a long while with one requirement: the whole body written out as a folder that runs offline, with an HTML file and its images beside it, since hosting it across an organization's environments asks too much, git's history dropped, and the export a feature of the surface that any project taking the rule in can invoke. He asked as well which features should go for a reader, and when the session listed what could, he answered that it should reason about what complects the page, since the dock held a lot of icons.
+
+So the page was made fixed by default: the default row of the prose, the shape and the tree, and a dock of the settings and the keys alone. Laying it by hand, with the canvas, the plate, the layouts, dragging and git's history, became a switch in the settings, and the export says whether it opens fixed or laid by hand. Since it would go to a real client, he asked for an extensive regression first. The session built one outside the repository: twenty-four states screenshotted against the commit before, each once the page stood still, after a control run of the old page against itself was made to agree by serving the fonts from one copy and drawing text without subpixel colour. Laid by hand every state matched but the new switch, and the export was opened from disk with the network cut. The design was written as [a brief of its own](poc/surface/handed.md) before it was built.
+
+Then he used it, and pointed. A fixed page could not be sized, and any reasonable page is, so the gaps came back with their widths kept apart from the layout laid by hand. He could not find the switch, named among the page's meters, so it stood first in a group of its own, named for what it brings. Settings a reader does not need went behind it, leaving the size, the lines, the prose's face and the theme. A fleet of rubber ducks then found the keys listing letters that did nothing, a pulled width lost when another was pulled, the export reporting a folder whole that still reached for Wikimedia when it refused, and the settings out of reach at a laptop's half width, laid by hand as well as fixed. Each was mended, as were the narrow window's letters and the meters' keys. One mend went too far: the tree and the shape held at their widest kept the prose still but unbalanced the row, and when it was measured that the page had always moved so, it was reverted and let stand. Last, an export was given a store of its own, since every page opened from disk shared one, and another page's settings had drawn its tree abnormally large.
+
+The author's look is still owed on the fixed page as a whole, and the harness was not kept in the repository.
+
+*Reasoned on 2026-12-03 by the session that built it. The author's effort over the whole session: 14 prompts, 545 words written, about 4 minutes at speaking pace; about 6,800 words written back before this story, about 1,240 of them evidently read, about 5 minutes.*
+
+[The page is fixed, and written out as a folder](git:125745f..c89ea01)
 
 ## History is laid, and the middle makes room for it
 
