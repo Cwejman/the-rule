@@ -22,9 +22,11 @@ So the page stands as the author's defaults lay it, the prose, the shape and the
 
 ## 2. ![A switch](.img/modes.icon.svg) Arranging is a setting
 
-The settings carry a switch for the page with two positions, fixed and laid by hand, and fixed is the default. Laid by hand, the page is what [the page laid by hand](layout.md) says, but that git's history now follows the switch. Fixed, it is that page with the arranging taken out:
+The settings carry a switch for the page with two positions, fixed and laid by hand, and fixed is the default. Laid by hand, the page is what [the page laid by hand](layout.md) says, but that git's history now follows the switch. Fixed, it is that page with the arranging taken out, and the sizing left in, since widening the prose is reading comfort rather than arranging:
 
-- The row is the default row and does not move. No grip drags a program, no gap is pulled, and alt held does nothing.
+- The row is the default row and its programs do not move. No grip drags a program, and alt held does nothing.
+
+- A gap is pulled as it is by hand, and pressed twice gives the widths back. The widths stand apart from the layout laid by hand, by program, and are kept across a reload.
 
 - The dock holds the settings and the keys alone, and stands at the foot. A press opens either as a column at the row's right end and closes it again. Where the page is too narrow for it, the tree and then the shape give way for it, never the prose, and with only the prose left the keys give way before the settings, since otherwise a reader at a laptop's half width could never reach the settings, nor the switch back; the icon shakes only where even the prose leaves no room. Neither is kept across a reload.
 
@@ -38,7 +40,7 @@ The settings carry a switch for the page with two positions, fixed and laid by h
 
 A reader's layout is kept while the page is fixed, so turning arranging back on returns the page as they left it, with the settings they pressed it from added beside it where there is room.
 
-*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings. What the dock keeps and where it stands, the row giving way for the settings, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's.*
+*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings; and the author's, 2026-12-03, that a fixed page is still sized by its gaps, as any reasonable page is. What the dock keeps and where it stands, the row giving way for the settings, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's.*
 
 ## 3. ![An open door](.img/door.icon.svg) The export
 

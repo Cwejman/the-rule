@@ -1807,6 +1807,8 @@ type Settings = {
   git: "off" | "on";
   /** whether the page stands fixed as the defaults lay it, or is laid by hand: dragged, sized, and kept as layouts */
   arrange: "fixed" | "hand";
+  /** the widths a reader pulled the fixed row's programs to, by program, kept apart from the layout laid by hand */
+  fixedWidths: Record<string, number>;
   /** whether a brief's slice of the colour wheel is shared among every brief beneath it, or among the files placed in it */
   colour: "brief" | "file";
   /** where the colour wheel is laid from: the root, or, as a trial, the scope, all outside it grey */
@@ -1865,6 +1867,7 @@ const DEFAULTS: Settings = {
   plateGrain: "brief",
   git: "off",
   arrange: "fixed",
+  fixedWidths: {},
   colour: "brief",
   colourFrom: "root",
   crumb: "brief",
@@ -3361,8 +3364,12 @@ let fixedOpen: string[] = [];
  * press that opened nothing would leave a reader at that width no way to the settings.
  */
 function fixedLayout(open: string[] = fixedOpen): Column[] {
-  const row = structuredClone(DEFAULTS.layout);
-  const L = () => [...row, ...open.map((k) => ({ items: [{ k }] }))];
+  const sized = (c: Column): Column => {
+    const w = settings.fixedWidths[c.items.length === 1 ? c.items[0].k : ""];
+    return w ? { ...c, w } : c;
+  };
+  const row = structuredClone(DEFAULTS.layout).map(sized);
+  const L = () => [...row, ...open.map((k) => sized({ items: [{ k }] }))];
   const pressedGone = () => {
     const gone = layRow(L()).gone;
     return open.some((_, j) => gone.has(row.length + j));
@@ -3375,6 +3382,12 @@ function fixedLayout(open: string[] = fixedOpen): Column[] {
     else break;
   }
   return L();
+}
+/** Keeps a row's pulled widths where the page keeps them: in the layout laid by hand, or by program for the fixed row. */
+function keepWidths(L: Column[]): void {
+  if (byHand()) return void (settings.layout = L);
+  settings.fixedWidths = Object.fromEntries(L.flatMap((c) => (c.w && c.items.length === 1 ? [[c.items[0].k, c.w]] : [])));
+  fixedNow = null;
 }
 /** The fixed row as last laid, measured again wherever the row is: it asks the row's width of every lookup otherwise. */
 let fixedNow: Column[] | null = null;
@@ -4257,6 +4270,8 @@ function loadSettings(): void {
   } catch {}
   // the page may have set its own default after the settings were first copied, so a reader who set none follows it
   if (!saved || !("arrange" in saved)) settings.arrange = DEFAULTS.arrange;
+  const widths = (settings.fixedWidths ?? {}) as Record<string, unknown>;
+  settings.fixedWidths = Object.fromEntries(Object.entries(widths).filter((e): e is [string, number] => typeof e[1] === "number" && e[1] > 0));
   if (settings.git !== "on") settings.git = "off";
   const alone = (settings.alone ?? {}) as Partial<Settings["alone"]>;
   settings.alone = {
@@ -6217,8 +6232,6 @@ function drawHosted(k: string): void {
  * one that can, and between two growing figures of a stack. Nothing is drawn for them but the pointer saying so.
  */
 function drawSeams(): void {
-  // a fixed page is not sized by hand, so it has no gaps to pull
-  if (!byHand()) return void (ui.seams.innerHTML = "");
   const L = layoutNow();
   const pulls = (c: number | null) => c !== null && pullable(L[c]);
   const reach = 24;
@@ -6469,7 +6482,7 @@ function pullSeam(left: number | null, right: number | null, dx: number, start: 
     else if (pulls(right)) L[right].w = Math.round(Math.max(least(right), w0(right) - dx));
   } else if (pulls(right)) L[right].w = Math.round(Math.max(least(right), w0(right) - dx * edge));
   else if (pulls(left)) L[left].w = Math.round(Math.max(least(left), w0(left) + dx * edge));
-  settings.layout = L;
+  keepWidths(L);
 }
 
 /** Pulls the gap between two growing figures of a stack, trading height between them; their shares are kept as the heights they stand at. */
@@ -8384,12 +8397,13 @@ let drag: {
 const pointerDown = (e: PointerEvent): void => {
   if (e.button !== 0) return;
   // wide, a gap is pulled, and a program is taken by its grip, by its icon in the dock, or anywhere with alt held
-  if (!narrow() && byHand()) {
+  if (!narrow()) {
     const t = e.target as HTMLElement;
     const seam = t.closest<HTMLElement>("[data-seam]");
     const vseam = t.closest<HTMLElement>("[data-vseam]");
-    const grip = t.closest<HTMLElement>("[data-grip]") ?? t.closest<HTMLElement>(".dock [data-program]");
-    const held = e.altKey && !grip ? programAt(e.clientX, e.clientY) : null;
+    // a fixed page is sized but never rearranged, so only its gaps are taken hold of
+    const grip = byHand() ? (t.closest<HTMLElement>("[data-grip]") ?? t.closest<HTMLElement>(".dock [data-program]")) : null;
+    const held = byHand() && e.altKey && !grip ? programAt(e.clientX, e.clientY) : null;
     const at = { el: ui.areas, x: e.clientX, y: e.clientY, start: 0, moved: false };
     if (seam) {
       const sp = laid().spaces[Number(seam.dataset.seam)];
@@ -8584,7 +8598,7 @@ function onDoubleClick(e: MouseEvent): void {
     const sp = laid().spaces[Number(seam.dataset.seam)];
     [sp.left, sp.right].forEach((c) => c !== null && L[c] && delete L[c].w);
   } else L[Number(vseam!.dataset.vseam!.split(":")[0])]?.items.forEach((it) => delete it.h);
-  settings.layout = L;
+  keepWidths(L);
   saveSettings();
   drawAll();
 }
