@@ -5385,19 +5385,33 @@ function pickNode(a: string, col: number | null, head = false): void {
 const ofReading = (b: Brief): boolean => within(b.address, state.scope) && !isCard(b) && fileRootOf(b.address) === fileRootOf(state.scope);
 
 /** The deepest level of the reading, counted from the scope root. */
-const scopeDepth = (): number => Math.max(0, ...state.body!.briefs.filter(ofReading).map((b) => depthIn(b.address)));
+/** What is reckoned of a body and its scope alone, kept until either changes, since it is asked each time the focus moves. */
+const byScope = new WeakMap<Body, Map<string, number>>();
+const ofScope = (name: string, reckon: () => number): number => {
+  const kept = byScope.get(state.body!) ?? byScope.set(state.body!, new Map()).get(state.body!)!;
+  const key = `${name}\u0000${state.scope}`;
+  if (!kept.has(key)) kept.set(key, reckon());
+  return kept.get(key)!;
+};
+const scopeDepth = (): number => ofScope("scope", () => Math.max(0, ...state.body!.briefs.filter(ofReading).map((b) => depthIn(b.address))));
 
 /**
  * How many levels the scope unfolds through before nothing is left folded: one past the deepest brief that has anything
  * to unfold, a level of its own or prose past its face. A leaf is counted as a parent is, so the last step lays the
  * deepest prose whole rather than stopping with the leaves still at their faces.
  */
-const foldDepth = (): number => Math.max(0, ...state.body!.briefs.filter((b) => ofReading(b) && b.address !== state.scope && unfolds(b)).map((b) => depthIn(b.address) + 1));
+const foldDepth = (): number =>
+  ofScope("fold", () => Math.max(0, ...state.body!.briefs.filter((b) => ofReading(b) && b.address !== state.scope && unfolds(b)).map((b) => depthIn(b.address) + 1)));
 
 /** The depth the scope stands unfolded to: the largest such that every brief above it that unfolds at all is whole. */
 function unfoldedDepth(): number {
-  let d = 0;
-  while (d < foldDepth() && state.body!.briefs.every((b) => !ofReading(b) || depthIn(b.address) !== d || !unfolds(b) || foldOf(b.address) === "whole")) d++;
+  // the shallowest level holding a brief that unfolds and stands folded, read in one pass rather than one per level,
+  // since it is asked each time the focus moves
+  let d = foldDepth();
+  for (const b of state.body!.briefs) {
+    const at = depthIn(b.address);
+    if (at >= 0 && at < d && unfolds(b) && foldOf(b.address) !== "whole" && ofReading(b)) d = at;
+  }
   return d;
 }
 
@@ -6243,9 +6257,16 @@ function drawStacks(): void {
  */
 let treeNeed = 280;
 const TREE_WIDTH = { least: 120, most: 320, widest: 640 };
+/** The rows the tree was last measured with, so a tree laid again with the same rows is not measured again. */
+let treeMeasured = "";
 function fitTree(el: HTMLElement): void {
   const tree = el.querySelector<HTMLElement>(".tree");
   if (!tree) return;
+  // the focus moving lays the tree again with the same rows, and their width cannot have changed
+  // and only then: a name renamed, the faces loaded late, the sprouts, the theme's weight or the zoom each change it
+  const rows = [tree.className, Array.from(tree.querySelectorAll<HTMLElement>(".row"), (r) => r.dataset.a).join(","), tree.textContent, settings.treeSprouts, settings.theme, settings.zoom, document.fonts.status, document.fonts.size].join("|");
+  if (rows === treeMeasured) return;
+  treeMeasured = rows;
   // what the rows need is every name on one line, so an open tree, whose names wrap, is measured as a dense one
   const open = tree.classList.contains("open");
   tree.classList.remove("open");
@@ -6260,6 +6281,39 @@ function fitTree(el: HTMLElement): void {
   requestAnimationFrame(drawAll);
 }
 
+/** The markup each figure was last drawn from, so one drawn again differing only in its attributes is patched in place. */
+const drawnFrom = new WeakMap<HTMLElement, { html: string; first: Element | null }>();
+const unattributed = (html: string): string => html.replace(/<([a-zA-Z][\w-]*)(?:\s+[^>]*?)?(\/?)>/g, "<$1$2>");
+
+/**
+ * Draws a figure's markup into its host. Where it differs from what stands only in its attributes, as the tree does when
+ * the focus steps to a sibling, the attributes are set in place: building the tree again laid out every row on every step,
+ * which a slower machine feels as a stall each time the reading crosses into another brief. The tree's line drawing,
+ * set in after the markup, is passed over, and anything else that differs builds the figure again.
+ */
+function drawMarkup(el: HTMLElement, html: string): void {
+  // what was drawn counts only while it still stands: anything else that wrote the host leaves it to be drawn whole
+  const kept = drawnFrom.get(el);
+  const was = kept && el.contains(kept.first) ? kept.html : undefined;
+  if (was !== undefined && was !== html && unattributed(was) === unattributed(html)) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const want = Array.from(tpl.content.querySelectorAll("*"));
+    const have = Array.from(el.querySelectorAll("*")).filter((e) => !e.closest("svg.lines"));
+    if (want.length === have.length && want.every((w, i) => w.tagName === have[i].tagName)) {
+      // a style the markup does not set is the page's own, set after it is drawn, and is left where it stands
+      want.forEach((w, i) => {
+        const h = have[i];
+        for (const { name, value } of Array.from(w.attributes)) if (h.getAttribute(name) !== value) h.setAttribute(name, value);
+        for (const { name } of Array.from(h.attributes)) if (!w.hasAttribute(name) && name !== "style") h.removeAttribute(name);
+      });
+      return void drawnFrom.set(el, { html, first: kept!.first });
+    }
+  }
+  if (was !== html) el.innerHTML = html;
+  drawnFrom.set(el, { html, first: el.firstElementChild });
+}
+
 function drawHosted(k: string): void {
   const el = hostOf(k);
   const at = slots.get(`fig:${k}`);
@@ -6267,6 +6321,7 @@ function drawHosted(k: string): void {
   const col = laidAt(k);
   if (el.hidden || !at || !col || f?.kind !== "figure") return;
   if (k === "plate") setPlate(el, f.draw(Math.round(col.w), at.height));
+  else if (k === "tree") drawMarkup(el, f.draw(Math.round(col.w), at.height));
   else el.innerHTML = f.draw(Math.round(col.w), at.height);
   // the tree's water is measured from its rows, which only stand once it is laid
   if (k === "tree") fitTree(el), drawLaser();
@@ -6797,7 +6852,7 @@ function drawCrumb(): void {
  * scrollbar would, in the colour the briefs there take. At the root, the whole wheel, it is plain. A reading outside
  * where the wheel is laid from is grey. Drawn again on every scroll.
  */
-function tintGround(): void {
+function tintGround(at?: { top: number; height: number; client: number }): void {
   document.body.classList.toggle("tinted", settings.tint > 0);
   if (settings.tint <= 0) return;
   const a = state.scope;
@@ -6813,11 +6868,12 @@ function tintGround(): void {
   for (const [k, v] of Object.entries(reading)) if (b.getPropertyValue(`--${k}`) !== v) b.setProperty(`--${k}`, v);
   let wash = document.getElementById("wash");
   if (!wash) document.body.prepend((wash = Object.assign(document.createElement("div"), { id: "wash" })));
-  const el = ui.scroll;
-  const H = Math.max(el.scrollHeight, 1);
-  const at = (f: number): string => `${Math.round((h0 + (h1 - h0) * clamp(f, 0, 1)) * 10) / 10}`;
-  wash.style.setProperty("--w0", at(el.scrollTop / H));
-  wash.style.setProperty("--w1", at((el.scrollTop + el.clientHeight) / H));
+  // a scroll hands in what it read before anything was written, so reading it here lays the page out no second time
+  const m = at ?? { top: ui.scroll.scrollTop, height: ui.scroll.scrollHeight, client: ui.scroll.clientHeight };
+  const H = Math.max(m.height, 1);
+  const hue = (f: number): string => `${Math.round((h0 + (h1 - h0) * clamp(f, 0, 1)) * 10) / 10}`;
+  wash.style.setProperty("--w0", hue(m.top / H));
+  wash.style.setProperty("--w1", hue((m.top + m.client) / H));
 }
 
 /**
@@ -7038,11 +7094,10 @@ function drawFocusMarks(): void {
 function drawLaser(): void {
   const tree = ui.areas.querySelector<HTMLElement>(".tree");
   if (!tree) return;
-  // a sprout stands under its row's name, wherever the number before the name has left it
-  all<HTMLElement>(".sprout", tree).forEach((sp) => {
-    const name = sp.previousElementSibling?.querySelector<HTMLElement>(".name");
-    if (name) sp.style.setProperty("--under", `${name.offsetLeft}px`);
-  });
+  // a sprout stands under its row's name, wherever the number before the name has left it; every place is read before
+  // any is written, since a write between two reads lays the page out again for each sprout
+  const under = all<HTMLElement>(".sprout", tree).map((sp) => [sp, sp.previousElementSibling?.querySelector<HTMLElement>(".name")?.offsetLeft] as const);
+  under.forEach(([sp, x]) => x !== undefined && sp.style.setProperty("--under", `${x}px`));
   drawTreeLines(tree);
   // the tree draws the world the keys act in, so only that world moves its water
   if (worldNow() !== keysWorld()) return void (waterPlan = []);
@@ -7063,8 +7118,15 @@ function drawLaser(): void {
     const a = into.querySelector<HTMLElement>(":scope > .row")!.dataset.a!;
     return { el, a, from: at(into), next: after ? after.querySelector<HTMLElement>(":scope > .row")!.dataset.a! : null, to: after ? at(after) : at(into) };
   });
+  // a tree laid again with the same rows, as each step of the focus lays it, eases to the reader's row; one laid with
+  // other rows is a new tree, and stands at once where the reader is
+  const rows = Array.from(tree.querySelectorAll<HTMLElement>(".row"), (r) => r.dataset.a).join(",");
+  followTree(rows === laserRows ? "ease" : "at once");
+  laserRows = rows;
   drawWater();
 }
+/** The rows the tree was last laid with. */
+let laserRows = "";
 
 /**
  * The tree's lines, drawn once its rows are laid, as one drawing over the tree: each level's line from beneath the mark
@@ -7168,30 +7230,36 @@ function drawTreeLines(tree: HTMLElement): void {
 /** The band of the wing, as fractions of its height, the reader's place in the tree is kept within. */
 const TREE_BAND = { top: 0.3, bottom: 0.6 };
 
+/** The brief the tree's wing last followed, so it moves only when the reader comes to another. */
+let treeFollowed: string | null = null;
+
 /**
- * The wing follows the reader's place in the tree, the water's tip in the deepest level the way passes through, or the
- * focus's row where no water runs. It is moved only as far as keeps that place inside the band, and at once, each
- * frame the water is drawn, so it goes with the lane's own scroll. A smooth scroll asked for at every step was
- * cancelled by the next and jumped by half a wing whenever the place neared an edge, which jittered under a reader
- * scrolling a tree taller than its wing.
+ * The wing follows the row the reader stands on, moving smoothly to keep it inside the band when the reader comes to
+ * another brief, and never with each pixel of the scroll. Following the water's tip at every frame swept the tree far
+ * under a short scroll where the next row stood far down, and laid the page out twice a frame, which a slower machine
+ * feels as lag.
  */
-function followTree(tip: number | undefined): void {
+function followTree(again?: "ease" | "at once"): void {
+  if (!again && treeFollowed === state.focus) return;
   const tree = ui.areas.querySelector<HTMLElement>(".tree");
   const wing = tree?.closest<HTMLElement>(".slot");
   if (!tree || !wing) return;
+  treeFollowed = state.focus;
   // a tree taller than its wing fades out at an edge where more of it stands beyond, rather than being cut off there
   const fades = () => {
     const over = wing.scrollHeight - wing.clientHeight;
     wing.style.setProperty("--fade-top", `${clamp(wing.scrollTop, 0, 28)}px`);
     wing.style.setProperty("--fade-foot", `${clamp(over - wing.scrollTop, 0, 28)}px`);
   };
+  wing.onscroll = fades;
   if (wing.scrollHeight <= wing.clientHeight) return fades();
-  const y = tip ?? tree.querySelector<HTMLElement>(`.row[data-a="${cssEsc(state.focus)}"]`)?.getBoundingClientRect().top;
-  if (y === undefined) return;
+  const row = tree.querySelector<HTMLElement>(`.row[data-a="${cssEsc(state.focus)}"]`);
+  if (!row) return fades();
+  const r = row.getBoundingClientRect();
   const wr = wing.getBoundingClientRect();
   const [hi, lo] = [wr.top + wr.height * TREE_BAND.top, wr.top + wr.height * TREE_BAND.bottom];
-  if (y < hi) wing.scrollTop -= hi - y;
-  else if (y > lo) wing.scrollTop += y - lo;
+  const by = r.top < hi ? r.top - hi : r.bottom > lo ? r.bottom - lo : 0;
+  if (by) wing.scrollTo({ top: wing.scrollTop + by, behavior: again === "at once" ? "instant" : "smooth" });
   fades();
 }
 
@@ -7202,14 +7270,13 @@ function followTree(tip: number | undefined): void {
  */
 function drawWater(): void {
   if (state !== bodyWorld) return;
-  if (!waterPlan.length) return followTree(undefined);
+  if (!waterPlan.length) return followTree();
   const y = readingLine();
   const top = (a: string): number | undefined => {
     const el = ui.lane.querySelector<HTMLElement>(`:is(.brief, .card)[data-a="${cssEsc(a)}"]`);
     return el ? readTop(el) : undefined;
   };
-  // every position is read before any height is written, and the tip of the deepest water is where the reader stands
-  let tip: number | undefined;
+  // every position is read before any height is written
   const heights = waterPlan.map((w) => {
     let h = w.from;
     if (w.next !== null && w.to > w.from) {
@@ -7217,11 +7284,11 @@ function drawWater(): void {
       const a1 = top(w.next);
       if (a0 !== undefined && a1 !== undefined && a1 > a0) h += clamp((y - a0) / (a1 - a0), 0, 1) * (w.to - w.from);
     }
-    if (w.a) tip = w.el.parentElement!.getBoundingClientRect().top + h;
     return h;
   });
+  // the wing is followed before the heights are written, so the frame reads the page laid out once
+  followTree();
   waterPlan.forEach((w, i) => (w.el.style.height = `${heights[i].toFixed(1)}px`));
-  followTree(tip);
 }
 
 /** Where each figure stands, measured as it is laid: a figure of the row by its name, and the rail apart. */
@@ -7852,16 +7919,30 @@ function markAway(): void {
 /** Where the pointer last moved, and whether a scroll has come under it since. */
 const pointer = { x: -1, y: -1, still: false };
 
+/**
+ * What a scroll moves in place each frame: the ground's wash, the tree's water, the shape's cursor and the lane's fade.
+ * They are drawn after the scroll has read where the reader stands, each reading what it needs before writing, so the
+ * page is laid out once a frame; drawn before that reading, the page was laid out twice, which a slower machine feels.
+ */
+function drawScrolled(): void {
+  const at = { top: ui.scroll.scrollTop, height: ui.scroll.scrollHeight, client: ui.scroll.clientHeight };
+  drawWater();
+  if (state === bodyWorld) tintGround(at);
+  drawShapeCursor();
+  drawFade();
+}
+
 /** Scrolling moves the focus and nothing else; the address follows without entering the history. */
 function onScroll(): void {
+  scrolledTo();
+  drawScrolled();
+}
+
+function scrolledTo(): void {
   // a scroll takes the tooltip away, except the callout, which is the finger's own answer to the scrubbing it caused
   if (!ui.tip.classList.contains("callout")) hideTip();
   closeSprouts();
   markAway();
-  drawShapeCursor();
-  drawWater();
-  drawFade();
-  if (state === bodyWorld) tintGround();
   pointer.still = true;
   // scrolling swings the highlight back to the centre: what the pointer rested on is let go
   if (state.pointed !== null) {
@@ -9213,6 +9294,12 @@ html, body { margin: 0; height: 100%; }
    What paints the ground solid takes the reading's hue; at nought nothing of it is set */
 @property --gh { syntax: "<number>"; inherits: true; initial-value: 60; }
 @property --w0 { syntax: "<number>"; inherits: false; initial-value: 0; }
+/* what moves with every frame of a scroll is read only where it is set, so it is not inherited, and setting it restyles
+   that one element rather than the whole reading beneath it */
+@property --lift { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --drop { syntax: "<number>"; inherits: false; initial-value: 1; }
+@property --fade-top { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-foot { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --w1 { syntax: "<number>"; inherits: false; initial-value: 360; }
 @property --ghk { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --ghc { syntax: "<number>"; inherits: true; initial-value: 1; }
