@@ -22,7 +22,7 @@ So the page stands as the author's defaults lay it, the prose, the shape and the
 
 ## 2. ![A switch](.img/modes.icon.svg) Arranging is a setting
 
-The settings open on a group of their own, more, holding one switch named for what it brings, the canvas, the plate, layouts and moving programs, off by default; on, the page is laid by hand, and git's history is offered beside it. Laid by hand, the page is what [the page laid by hand](layout.md) says, but that git's history now follows the switch. Fixed, it is that page with the arranging taken out, and the sizing left in, since widening the prose is reading comfort rather than arranging:
+The settings open on a group of their own, more, whose one switch is named for what it brings: the canvas, the plate, layouts and moving programs. It is off by default. On, the page is [laid by hand](layout.md), with git's history beside it. Off, the page is fixed: the arranging is taken out and the sizing left in, since widening the prose is reading rather than arranging:
 
 - The row is the default row and its programs do not move. No grip drags a program, and alt held does nothing.
 
