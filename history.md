@@ -27,11 +27,13 @@ So the page was made fixed by default: the default row of the prose, the shape a
 
 Then he used it, and pointed. A fixed page could not be sized, and any reasonable page is, so the gaps came back with their widths kept apart from the layout laid by hand. He could not find the switch, named among the page's meters, so it stood first in a group of its own, named for what it brings. Settings a reader does not need went behind it, leaving the size, the lines, the prose's face and the theme. A fleet of rubber ducks then found the keys listing letters that did nothing, a pulled width lost when another was pulled, the export reporting a folder whole that still reached for Wikimedia when it refused, and the settings out of reach at a laptop's half width, laid by hand as well as fixed. Each was mended, as were the narrow window's letters and the meters' keys. One mend went too far: the tree and the shape held at their widest kept the prose still but unbalanced the row, and when it was measured that the page had always moved so, it was reverted and let stand. Last, an export was given a store of its own, since every page opened from disk shared one, and another page's settings had drawn its tree abnormally large.
 
+After the story was first told, the author found a project's export showing folder after folder that looked empty, each holding only a hidden `.img`, so an export's images came to stand in one folder named flat. Then he found the tree lagging a scroll, sweeping far after the water's tip at every pixel, and slow on his own machine where a client's may be slower; trusting the session with it while he walked, so it could go to the client after. The tree was made to ease to the reader's row only when they come to another brief, and what a scroll moves each frame to be drawn once and to restyle only its own element; with the processor slowed four times, frames past twenty milliseconds fell from eighteen to seven. A cold review found the patch-in-place could leave the tree stale where something else had drawn it, and the measure skipped where only names or fonts had changed; both were mended, and a check that the tree's lit way matches a tree built fresh held over sixty-four moves.
+
 The author's look is still owed on the fixed page as a whole, and the harness was not kept in the repository.
 
-*Reasoned on 2026-12-03 by the session that built it. The author's effort over the whole session: 14 prompts, 545 words written, about 4 minutes at speaking pace; about 6,800 words written back before this story, about 1,240 of them evidently read, about 5 minutes.*
+*Reasoned on 2026-12-03 by the session that built it. The author's effort over the whole session: 18 prompts, 634 words written, about 4 minutes at speaking pace; about 8,600 words written back before this story was last told, about 1,520 of them evidently read, about 6 minutes.*
 
-[The page is fixed, and written out as a folder](git:125745f..c89ea01)
+[The page is fixed, and written out as a folder](git:125745f..a913409)
 
 ## History is laid, and the middle makes room for it
 
