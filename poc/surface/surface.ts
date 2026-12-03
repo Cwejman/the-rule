@@ -4196,10 +4196,12 @@ const shownHere = (key: string): boolean => !(narrow() && IDLE_NARROW.has(key)) 
  * it stands, in its head, on the way down or on the dock, and is not among these.
  */
 const GROUPS: { name: string; knobs: Knob["key"][]; switches: Switch["key"][] }[] = [
+  // what turns on the page laid by hand stands first, since it is what a reader looks for once the fixed page is too little
+  { name: "more", knobs: [], switches: ["arrange", "git"] },
   { name: "type", knobs: ["zoom", "ratio", "leading"], switches: ["headings", "prose"] },
   { name: "colour", knobs: ["heads", "tint"], switches: ["theme", "colour", "colourFrom"] },
-  { name: "page", knobs: ["gap", "dim", "fade", "figure"], switches: ["room", "arrange"] },
-  { name: "the body", knobs: ["speed"], switches: ["weight", "git"] },
+  { name: "page", knobs: ["gap", "dim", "fade", "figure"], switches: ["room"] },
+  { name: "the body", knobs: ["speed"], switches: ["weight"] },
 ];
 
 /** A meter's word beneath it, one word that fits its column; its full name is its tip. */
@@ -4246,7 +4248,7 @@ const SWITCHES: Switch[] = [
   { key: "room", name: "room left over", values: ["spread", "centred"] },
   { key: "dock", name: "the dock", values: ["foot", "left"] },
   { key: "git", name: "git's history", values: ["off", "on"] },
-  { key: "arrange", name: "the page", values: ["fixed", "hand"], labels: ["fixed", "laid by hand"] },
+  { key: "arrange", name: "the canvas, the plate, layouts and moving programs", values: ["fixed", "hand"], labels: ["off", "on"] },
 ];
 
 /** Turns one meter to its setting's value in place, so a drag never redraws the figure under the pointer. */

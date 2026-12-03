@@ -22,7 +22,7 @@ So the page stands as the author's defaults lay it, the prose, the shape and the
 
 ## 2. ![A switch](.img/modes.icon.svg) Arranging is a setting
 
-The settings carry a switch for the page with two positions, fixed and laid by hand, and fixed is the default. Laid by hand, the page is what [the page laid by hand](layout.md) says, but that git's history now follows the switch. Fixed, it is that page with the arranging taken out, and the sizing left in, since widening the prose is reading comfort rather than arranging:
+The settings open on a group of their own, more, holding one switch named for what it brings, the canvas, the plate, layouts and moving programs, off by default; on, the page is laid by hand, and git's history is offered beside it. Laid by hand, the page is what [the page laid by hand](layout.md) says, but that git's history now follows the switch. Fixed, it is that page with the arranging taken out, and the sizing left in, since widening the prose is reading comfort rather than arranging:
 
 - The row is the default row and its programs do not move. No grip drags a program, and alt held does nothing.
 
@@ -40,7 +40,7 @@ The settings carry a switch for the page with two positions, fixed and laid by h
 
 A reader's layout is kept while the page is fixed, so turning arranging back on returns the page as they left it, with the settings they pressed it from added beside it where there is room.
 
-*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings; and the author's, 2026-12-03, that a fixed page is still sized by its gaps, as any reasonable page is. What the dock keeps and where it stands, the row giving way for the settings, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's.*
+*The author's, 2026-12-02, that the page is fixed and that dragging, moving and the canvas are opted into in the settings; and the author's, 2026-12-03, that a fixed page is still sized by its gaps, as any reasonable page is. What the dock keeps and where it stands, the row giving way for the settings, the letters, the head keeping its settings, git following the switch, the phone, and the kept layout are the session's; and the switch standing first, named for what it brings, is the session's answer to the author finding it nowhere, 2026-12-03.*
 
 ## 3. ![An open door](.img/door.icon.svg) The export
 
