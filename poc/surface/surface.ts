@@ -386,13 +386,25 @@ async function exportTo(rootArg: string, dirArg: string, arrange: "fixed" | "han
   const images = body.briefs.flatMap((b) => [...b.body, ...(b.picture ? [b.picture] : [])]).filter((t) => t.type === "image" && !t.svg);
   const files = new Set<string>();
   const fetched = new Map<string, { path: string } | { why: string }>();
+  // every image stands in one folder a file browser shows, named flat by its path with the .img folders left out, since
+  // a body's images stand in hidden .img folders, and the folders holding only those looked empty to a reader
+  const named = new Map<string, string>();
+  const flat = (asset: string): string => {
+    if (named.has(asset)) return named.get(asset)!;
+    const base = asset.split("/").filter((p) => p !== ".img" && p !== ".").join("-").replace(/^\.+/, "");
+    const taken = new Set(named.values());
+    const name = taken.has(base) ? base.replace(/(\.[^.]*)?$/, `-${Bun.hash(asset).toString(36)}$1`) : base;
+    named.set(asset, name);
+    return name;
+  };
   for (const t of images) {
     if (t.asset) {
-      const to = join(dir, t.asset);
+      const name = `images/${flat(t.asset)}`;
+      const to = join(dir, name);
       if (!files.has(to)) (mkdirSync(dirname(to), { recursive: true }), copyFileSync(join(rootDir, t.asset), to), files.add(to));
-      t.src = rel(t.asset);
+      t.src = rel(name);
     } else if (t.src && /^https?:\/\//.test(t.src)) {
-      if (!fetched.has(t.src)) fetched.set(t.src, await fetchInto(t.src, dir, "remote"));
+      if (!fetched.has(t.src)) fetched.set(t.src, await fetchInto(t.src, dir, "images"));
       const got = fetched.get(t.src)!;
       if ("path" in got) t.src = rel(got.path);
     }
