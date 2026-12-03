@@ -72,15 +72,13 @@ As built, the folder holds `index.html`, the body's images at their paths, `remo
 
 What a reader handed the page meets first was found by using it and settled, fixed or laid by hand alike.
 
-- The prose does not move as the reader moves. The tree keeps its most width, or what it was pulled to, and the shape the width the body's deepest level asks, where both took the width of what was in view and moved the prose beside them with every scope.
-
 - The settings always open, laid by hand too: where the row has no room for them they come in at the prose's left, and the columns further out go out of sight as they do when the page narrows, since the settings hold the way back.
 
 - In a window narrowed to one pane, M and K open the settings and the keys as the pill does, escape closes them, and the keys list only those two.
 
 - A meter takes the focus: the arrows turn it a step, the page keys five, home and end to its ends, and pressed twice it goes back to the page's default. Its value is kept on its steps, without the noise a sum of them left.
 
-*Preferred, the author's, 2026-12-03, that what a fleet of rubber ducks found a reader meeting be settled, and that the dock over the lane's foot stays, since the fade makes it good. How each is settled is the session's; the shape's lens now stands at its whole width where its blocks are narrow, which the author has not yet seen.*
+*Preferred, the author's, 2026-12-03, that what a fleet of rubber ducks found a reader meeting be settled, and that the dock over the lane's foot stays, since the fade makes it good. How each is settled is the session's. The prose still moves as the tree's width follows its names on a centred page: the tree and the shape held at their widest were tried and reverted the same day, since the shape is a scrollbar's width and the row stood out of balance.*
 
 ## 5. ![A shield with a tick](.img/keeping.icon.svg) Shown unmoved
 

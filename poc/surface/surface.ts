@@ -3177,7 +3177,7 @@ const programIcon = (k: string): string =>
 
 const WIDGETS: Record<string, Widget> = {
   shape: { kind: "figure", name: "the shape: the lane as laid", icon: "shape", draw: (w, h) => shapeSvg(w, h), width: () => shapeWidth(), grow: true },
-  tree: { kind: "figure", name: "the tree", icon: "tree", draw: () => treeHtml(), width: () => TREE_WIDTH.most, grow: true, onFocus: true },
+  tree: { kind: "figure", name: "the tree", icon: "tree", draw: () => treeHtml(), width: () => Math.min(treeNeed, TREE_WIDTH.most), grow: true, onFocus: true },
   // the plate is the body whole, so it stays the body while the history is read
   plate: { kind: "figure", name: "the plate: the body whole", icon: "plate", draw: (w, h) => onBody(() => plateSvg(w, h)), width: () => onBody(plateWidth), grow: false, onFocus: true },
   settings: { kind: "figure", name: "settings", icon: "settings", draw: () => settingsHtml(), width: () => 216, grow: false },
@@ -3423,9 +3423,7 @@ const aloneIn = (c: Column): string | null => c.items.find((it) => isAlone(it.k)
  */
 const pullable = (c: Column | undefined): boolean => !!c && (aloneIn(c) !== null || c.items.some((it) => it.k === "tree"));
 /** A figure's own width in its column: the tree's, pulled, the pull, never past what its rows need on one line. */
-// the tree keeps its width as the reader moves, the most it takes or what it was pulled to, rather than the width of
-// the names in view, which changed with every scope and moved the prose beside it on a centred page
-const ownIn = (c: Column, k: string): number => (k === "tree" && c.w ? clamp(c.w, TREE_WIDTH.least, TREE_WIDTH.widest) : PROGRAMS[k].own());
+const ownIn = (c: Column, k: string): number => (k === "tree" && c.w ? Math.max(TREE_WIDTH.least, Math.min(c.w, treeNeed)) : PROGRAMS[k].own());
 /** The width a column stands at of its own: a lone program at its pulled width or its own, a stack of figures at its widest. */
 const colOwn = (c: Column): number => {
   const a = aloneIn(c);
@@ -4396,10 +4394,10 @@ const shapeBar = (): number => (settings.shapeRoom === "wide" ? SHAPE.bar : Math
  * The width the shape stands in: as far right as it draws, its rows at their depths and a block's width, so it takes no
  * room it leaves bare. Before the lane is laid, its deepest possible row.
  */
-// the shape is as wide as the body's deepest level asks, wherever the reader stands, rather than the deepest in view,
-// which changed with every scope and moved the prose beside it on a centred page
 function shapeWidth(): number {
-  return Math.ceil(SHAPE.pad * 2 + (state.index?.depth ?? 0) * SHAPE.indent + shapeBar());
+  const rows = all<HTMLElement>(".brief", ui.lane);
+  const deepest = rows.length && state.index ? Math.max(0, ...rows.map((el) => depthIn(el.dataset.a!))) : (state.index?.depth ?? 0);
+  return Math.ceil(SHAPE.pad * 2 + deepest * SHAPE.indent + shapeBar());
 }
 /**
  * The rail: where the lane stands alone the shape keeps standing beside it, narrow, since it does not need much width
