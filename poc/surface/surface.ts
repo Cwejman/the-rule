@@ -2496,8 +2496,8 @@ const ACTS: Record<string, Action> = {
         keys: [c],
         help: () => (shownNow(k) ? `Takes ${PROGRAMS[k].name.split(":")[0]} away; pressed again, it comes back where it stood.` : `Adds ${PROGRAMS[k].name.split(":")[0]}, back where it stood.`),
         also: "Its icon in the dock.",
-        can: () => !narrow() && pressable(k),
-        run: () => pressProgram(k),
+        can: () => (narrow() ? FIXED_PRESSED.has(k) && !touch : pressable(k)),
+        run: () => (narrow() ? chooseNarrow(k) : pressProgram(k)),
       },
     ]),
   ),
@@ -3177,7 +3177,7 @@ const programIcon = (k: string): string =>
 
 const WIDGETS: Record<string, Widget> = {
   shape: { kind: "figure", name: "the shape: the lane as laid", icon: "shape", draw: (w, h) => shapeSvg(w, h), width: () => shapeWidth(), grow: true },
-  tree: { kind: "figure", name: "the tree", icon: "tree", draw: () => treeHtml(), width: () => Math.min(treeNeed, TREE_WIDTH.most), grow: true, onFocus: true },
+  tree: { kind: "figure", name: "the tree", icon: "tree", draw: () => treeHtml(), width: () => TREE_WIDTH.most, grow: true, onFocus: true },
   // the plate is the body whole, so it stays the body while the history is read
   plate: { kind: "figure", name: "the plate: the body whole", icon: "plate", draw: (w, h) => onBody(() => plateSvg(w, h)), width: () => onBody(plateWidth), grow: false, onFocus: true },
   settings: { kind: "figure", name: "settings", icon: "settings", draw: () => settingsHtml(), width: () => 216, grow: false },
@@ -3423,7 +3423,9 @@ const aloneIn = (c: Column): string | null => c.items.find((it) => isAlone(it.k)
  */
 const pullable = (c: Column | undefined): boolean => !!c && (aloneIn(c) !== null || c.items.some((it) => it.k === "tree"));
 /** A figure's own width in its column: the tree's, pulled, the pull, never past what its rows need on one line. */
-const ownIn = (c: Column, k: string): number => (k === "tree" && c.w ? Math.max(TREE_WIDTH.least, Math.min(c.w, treeNeed)) : PROGRAMS[k].own());
+// the tree keeps its width as the reader moves, the most it takes or what it was pulled to, rather than the width of
+// the names in view, which changed with every scope and moved the prose beside it on a centred page
+const ownIn = (c: Column, k: string): number => (k === "tree" && c.w ? clamp(c.w, TREE_WIDTH.least, TREE_WIDTH.widest) : PROGRAMS[k].own());
 /** The width a column stands at of its own: a lone program at its pulled width or its own, a stack of figures at its widest. */
 const colOwn = (c: Column): number => {
   const a = aloneIn(c);
@@ -3678,7 +3680,12 @@ function added(k: string): Column[] | null {
   if (at && kept?.w && next[at.c].items.length === 1) next[at.c] = { ...next[at.c], w: kept.w };
   const r = layRow(next);
   const visible = (x: string) => !r.gone.has(whereIs(x, next)!.c);
-  return visible(k) && seen.every(visible) ? next : null;
+  if (visible(k) && seen.every(visible)) return next;
+  // the settings hold the way back from laying by hand, so they always come in: at the prose's left, where they give way
+  // last, the columns further out going out of sight as they do when the page narrows
+  if (k !== "settings" || !whereIs("prose", base)) return null;
+  const beside = dropped(base, k, { kind: "beside", target: "prose", after: false });
+  return !layRow(beside).gone.has(whereIs(k, beside)!.c) ? beside : null;
 }
 
 /**
@@ -4232,7 +4239,7 @@ function settingsHtml(): string {
   const knob = (k: Knob) => {
     const t = clamp((s[k.key] - k.min) / (k.max - k.min), 0, 1);
     return (
-      `<div class="knob" data-knob="${k.key}" title="${k.name}">` +
+      `<div class="knob" data-knob="${k.key}" title="${k.name}" tabindex="0" role="slider" aria-label="${k.name}" aria-valuemin="${k.min}" aria-valuemax="${k.max}" aria-valuenow="${s[k.key]}">` +
       `<svg viewBox="0 0 40 40"><path class="track" d="${meterArc(1, 15)}"/><path class="value" d="${meterArc(Math.max(t, 0.002), 15)}"/><g class="glyph" transform="translate(12 12)">${k.glyph}</g></svg>` +
       `<span class="said"><span class="n">${KNOB_WORD[k.key]}</span><span class="v">${knobText(k, s[k.key])}</span></span></div>`
     );
@@ -4277,6 +4284,7 @@ function drawMeter(el: HTMLElement): void {
   const t = clamp((v - k.min) / (k.max - k.min), 0, 1);
   const shown = knobText(k, v);
   el.querySelector(".value")?.setAttribute("d", meterArc(Math.max(t, 0.002), 15));
+  el.setAttribute("aria-valuenow", String(v));
   const told = el.querySelector(".said .v");
   if (told) told.textContent = shown;
 }
@@ -4371,7 +4379,7 @@ const KEY_GROUPS: { of: string; acts: string[]; tight?: boolean; marked?: boolea
 
 // a fixed page lists only what acts on it: the letters it presses, and no layouts at all
 const keysHtml = (): string =>
-  `<div class="keys">${KEY_GROUPS.filter((g) => g.of !== "the layouts" || byHand()).map((g) => `<div class="group"><span class="of chrome dim">${esc(g.of)}</span>${g.tight ? `<span class="row">${g.acts.map((id) => badgeHtml(id, undefined, true)).join("")}</span>` : g.acts.filter((id) => !id.startsWith("program-") || pressable(id.slice(8))).map((id) => badgeHtml(id, undefined, false, g.marked)).join("")}</div>`).join("")}</div>`;
+  `<div class="keys">${KEY_GROUPS.filter((g) => g.of !== "the layouts" || (byHand() && !narrow())).map((g) => `<div class="group"><span class="of chrome dim">${esc(g.of)}</span>${g.tight ? `<span class="row">${g.acts.map((id) => badgeHtml(id, undefined, true)).join("")}</span>` : g.acts.filter((id) => !id.startsWith("program-") || (narrow() ? FIXED_PRESSED.has(id.slice(8)) : pressable(id.slice(8)))).map((id) => badgeHtml(id, undefined, false, g.marked)).join("")}</div>`).join("")}</div>`;
 
 // ## 3.9 The shape: the lane as laid
 //
@@ -4388,10 +4396,10 @@ const shapeBar = (): number => (settings.shapeRoom === "wide" ? SHAPE.bar : Math
  * The width the shape stands in: as far right as it draws, its rows at their depths and a block's width, so it takes no
  * room it leaves bare. Before the lane is laid, its deepest possible row.
  */
+// the shape is as wide as the body's deepest level asks, wherever the reader stands, rather than the deepest in view,
+// which changed with every scope and moved the prose beside it on a centred page
 function shapeWidth(): number {
-  const rows = all<HTMLElement>(".brief", ui.lane);
-  const deepest = rows.length && state.index ? Math.max(0, ...rows.map((el) => depthIn(el.dataset.a!))) : (state.index?.depth ?? 0);
-  return Math.ceil(SHAPE.pad * 2 + deepest * SHAPE.indent + shapeBar());
+  return Math.ceil(SHAPE.pad * 2 + (state.index?.depth ?? 0) * SHAPE.indent + shapeBar());
 }
 /**
  * The rail: where the lane stands alone the shape keeps standing beside it, narrow, since it does not need much width
@@ -8552,8 +8560,7 @@ const dragged = (e: PointerEvent): void => {
   } else if (drag.kind === "knob") {
     drag.el.classList.add("turning");
     const k = KNOBS.find((k) => k.key === drag!.el.dataset.knob)!;
-    const v = clamp(drag.start - (dy / 150) * (k.max - k.min), k.min, k.max);
-    settings[k.key] = Math.round(v / k.step) * k.step;
+    settings[k.key] = onSteps(k, drag.start - (dy / 150) * (k.max - k.min));
     drawLayout();
     drawAdjuncts();
     drawMeter(drag.el);
@@ -8621,6 +8628,9 @@ const letGoOf = () => {
 function onDoubleClick(e: MouseEvent): void {
   if (overview || performance.now() < overviewQuiet) return;
   const t = e.target as HTMLElement;
+  // a meter pressed twice goes back to where the page set it
+  const knob = t.closest<HTMLElement>("[data-knob]");
+  if (knob) return void turnKnob(knob, DEFAULTS[knob.dataset.knob as Knob["key"]]);
   const seam = t.closest<HTMLElement>("[data-seam]");
   const vseam = t.closest<HTMLElement>("[data-vseam]");
   if (!seam && !vseam) return;
@@ -8743,9 +8753,20 @@ function onKeyUp(e: KeyboardEvent): void {
 }
 
 function onKeyDown(e: KeyboardEvent): void {
+  // a meter with the focus takes the arrows, a step at a time, and the page keys five; escape gives the focus back
+  const knob = (e.target as HTMLElement).closest?.<HTMLElement>("[data-knob]");
+  if (knob) {
+    const k = KNOBS.find((k) => k.key === knob.dataset.knob)!;
+    const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
+    if (by) return void (e.preventDefault(), turnKnob(knob, settings[k.key] + by * k.step));
+    if (e.key === "Home" || e.key === "End") return void (e.preventDefault(), turnKnob(knob, e.key === "Home" ? k.min : k.max));
+    if (e.key === "Escape") return void (e.preventDefault(), knob.blur());
+  }
   if ((e.target as HTMLElement).closest("input, textarea")) return;
   if (e.key === "Escape" && drag?.kind === "move") return void (e.preventDefault(), cancelMove());
   if (e.key === "Escape" && overview) return void (e.preventDefault(), raiseOverview(false));
+  // a figure opened whole over a narrow reading is closed by escape, as anything opened over the reading is
+  if (e.key === "Escape" && narrow() && chooser.sheet) return void (e.preventDefault(), (chooser.sheet = null), drawAll());
   if (e.key === " ") {
     e.preventDefault();
     if (space) return;
@@ -8831,13 +8852,33 @@ function onResize(): void {
   drawWingsAligned();
 }
 
+/** A meter's value set on its steps, rid of the noise a sum of steps leaves, within its range. */
+const onSteps = (k: Knob, v: number): number => Number((Math.round(clamp(v, k.min, k.max) / k.step) * k.step).toFixed(4));
+
+/**
+ * Turns a meter to a value as a drag does, in place, so the meter keeps the focus a key gave it; the page is drawn
+ * again under it and the value kept.
+ */
+function turnKnob(el: HTMLElement, v: number): void {
+  const k = KNOBS.find((k) => k.key === el.dataset.knob)!;
+  settings[k.key] = onSteps(k, v);
+  drawLayout();
+  drawAdjuncts();
+  drawMeter(el);
+  if (k.key === "speed") drawTimes();
+  saveSettings();
+  drawChooser();
+  drawWingsAligned();
+  document.querySelector<HTMLElement>(`[data-knob="${k.key}"]`)?.focus();
+}
+
 /** A meter turns a step under the wheel. */
 function onKnobWheel(e: WheelEvent): void {
   const knob = (e.target as HTMLElement).closest<HTMLElement>("[data-knob]");
   if (!knob) return;
   e.preventDefault();
   const k = KNOBS.find((k) => k.key === knob.dataset.knob)!;
-  settings[k.key] = clamp(Math.round((settings[k.key] - Math.sign(e.deltaY) * k.step) / k.step) * k.step, k.min, k.max);
+  settings[k.key] = onSteps(k, settings[k.key] - Math.sign(e.deltaY) * k.step);
   saveSettings();
   drawAll();
 }
@@ -9966,6 +10007,7 @@ svg.plate .cell.here .label { fill: light-dark(var(--ink), var(--ground)); }
 .settings .group { display: flex; flex-direction: column; gap: 10px; }
 .settings h4 { margin: 0; padding-bottom: 4px; border-bottom: 1px solid var(--track); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
 .knobs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 2px; }
+.knob:focus-visible { outline: 1.5px solid var(--meter); outline-offset: 2px; border-radius: 6px; }
 .knob { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: ns-resize; touch-action: none; user-select: none; color: var(--faint); }
 .knob svg { width: 36px; height: 36px; display: block; }
 .knob .track { fill: none; stroke: var(--track); stroke-width: 3; stroke-linecap: round; }
