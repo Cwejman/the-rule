@@ -78,7 +78,7 @@ What a reader handed the page meets first was found by using it and settled, fix
 
 - A meter takes the focus: the arrows turn it a step, the page keys five, home and end to its ends, and pressed twice it goes back to the page's default. Its value is kept on its steps, without the noise a sum of them left.
 
-*Preferred, the author's, 2026-12-03, that what a fleet of rubber ducks found a reader meeting be settled, and that the dock over the lane's foot stays, since the fade makes it good. How each is settled is the session's. The prose still moves as the tree's width follows its names on a centred page: the tree and the shape held at their widest were tried and reverted the same day, since the shape is a scrollbar's width and the row stood out of balance.*
+*Preferred, the author's, 2026-12-03, that what a fleet of rubber ducks found a reader meeting be settled, and that the dock over the lane's foot stays, since the fade makes it good. How each is settled is the session's. The prose moving as the tree's width follows its names was found too, and is let stand: it is how the page has always behaved, and the author has had no trouble with it; the tree and the shape held at their widest were tried and reverted the same day, since the shape is a scrollbar's width and the row stood out of balance.*
 
 ## 5. ![A shield with a tick](.img/keeping.icon.svg) Shown unmoved
 
